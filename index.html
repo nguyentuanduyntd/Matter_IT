@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quốc Lộ IT - học lập trình từ cơ bản tới nâng cao</title>
+<meta name="description" content="Học IT bằng tiếng Việt qua 8 môn: cơ sở lập trình, kỹ thuật lập trình, hướng đối tượng, giải thuật, database, mạng, hệ điều hành, system design. Viết code và được chấm ngay trên trang.">
+<meta name="theme-color" content="#07090d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script>
+(() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem('quoc-lo-it') || '{}');
+    const pref = raw && (raw.theme === 'dark' || raw.theme === 'light' || raw.theme === 'system') ? raw.theme : 'dark';
+    const loc = raw && (raw.locale === 'vi' || raw.locale === 'en' || raw.locale === 'zh') ? raw.locale : 'vi';
+    const dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.lang = loc === 'zh' ? 'zh-CN' : loc;
+    document.documentElement.dataset.locale = loc;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.themePref = pref;
+    document.documentElement.dataset.tpl = 'arclight';
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', dark ? '#07090e' : '#eef2f7');
+  } catch {
+    document.documentElement.lang = 'vi';
+    document.documentElement.dataset.locale = 'vi';
+    document.documentElement.dataset.theme = 'dark';
+    document.documentElement.dataset.themePref = 'dark';
+    document.documentElement.dataset.tpl = 'arclight';
+  }
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#app" data-i18n="skip">Tới nội dung chính</a>
+<header class="top">
+  <div class="top-inner">
+    <div class="top-left">
+      <a class="brand" href="#/"><img src="icon.svg" alt="" width="30" height="30"><span>Quốc Lộ IT</span><span class="brand-tag">SYS</span></a>
+      <span class="crumb" aria-live="polite"></span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="cmd-trigger" data-cmd aria-label="Tìm nhanh môn học và bài học (Ctrl+K)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span class="cmd-trigger-text" data-i18n="searchBtn">Tìm bài</span>
+        <kbd class="kbd">Ctrl K</kbd>
+      </button>
+      <a class="nav-pill" href="#/bang-xep-hang" title="Bảng xếp hạng">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        <span class="nav-pill-text" data-i18n="leaderboard">Xếp hạng</span>
+      </a>
+      <a class="progress" href="#/cac-mon"></a>
+      <button type="button" class="auth-btn" data-auth aria-label="Đăng nhập và đồng bộ Supabase">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+        <span data-i18n="signIn">Đăng nhập</span>
+      </button>
+      <div class="lang-menu" data-lang-menu>
+        <button type="button" class="lang-btn" data-lang-open aria-haspopup="menu" aria-expanded="false" aria-label="Chọn ngôn ngữ hiển thị" title="Ngôn ngữ / Language / 语言">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span data-lang-cur>VI</span>
+        </button>
+        <div class="lang-pop" hidden role="menu" aria-label="Ngôn ngữ">
+          <button type="button" class="lang-opt" role="menuitemradio" data-set-locale="vi" aria-checked="true"><b>VI</b><span>Tiếng Việt</span></button>
+          <button type="button" class="lang-opt" role="menuitemradio" data-set-locale="en" aria-checked="false"><b>EN</b><span>English</span></button>
+          <button type="button" class="lang-opt" role="menuitemradio" data-set-locale="zh" aria-checked="false"><b>中文</b><span>简体中文</span></button>
+        </div>
+      </div>
+      <button type="button" class="theme-btn" data-theme-toggle aria-label="Đổi giao diện Sáng hoặc Tối"></button>
+    </div>
+  </div>
+</header>
+<main id="app" tabindex="-1"></main>
+<footer class="foot">
+  <p data-i18n="footerNote">Tiến độ và code lưu ngay trên trình duyệt; đăng nhập để đồng bộ lên Supabase giữa nhiều máy. Trong môn System design, sức chịu tải, độ trễ và giá tiền là số làm tròn để học, không phải benchmark hay báo giá thật.</p>
+</footer>
+<noscript>Trang này cần bật JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

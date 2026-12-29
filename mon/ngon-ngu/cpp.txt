@@ -1,0 +1,1452 @@
+=== hello
+--- 0
+string ten = "bạn";
+for (int km = 1; km <= 3; km++) {
+    cout << "Km " << km << " - chào " << ten << "\n";
+}
+
+=== co-so/bien
+--- 0
+<h2>In ra màn hình</h2><p><code>cout</code> in những gì đứng sau <code>&lt;&lt;</code>. Chữ phải đặt trong dấu nháy kép, số thì không. <code>"\n"</code> là xuống dòng. Mỗi lệnh kết thúc bằng dấu chấm phẩy. Bấm Chạy, rồi sửa code và chạy lại.</p><p>Hai dòng đầu và <code>int main()</code> là phần khung, chương trình nào cũng có: nạp thư viện, rồi bắt đầu chạy từ <code>main</code>. <code>bits/stdc++.h</code> nạp hết thư viện chuẩn cho tiện lúc học, nhưng chỉ g++ mới có. Dự án thật thì nạp đúng thứ cần, như <code>#include &lt;iostream&gt;</code>.</p>
+--- 1
+cout << "Xin chào\n";
+cout << 3 + 4 << "\n";
+cout << "Tổng là " << 3 + 4 << "\n";
+--- 2
+<h2>Biến là một ô nhớ có tên và có kiểu</h2><p>C++ bắt khai báo kiểu trước: <code>int</code> là số nguyên. Dấu <code>=</code> không có nghĩa là "bằng", mà là "gán": tính vế phải rồi cất vào biến bên trái.</p>
+--- 3
+int gia = 25000;
+int so_ly = 3;
+int tong = gia * so_ly;
+cout << "Tổng tiền: " << tong << "\n";
+
+gia = 30000;
+cout << "Tổng vẫn là: " << tong << "\n";
+--- 4
+<p>Đổi <code>gia</code> thành 30000 không làm <code>tong</code> đổi theo, vì phép nhân đã tính xong từ trước. Máy không nhớ công thức, chỉ nhớ kết quả.</p><h2>Các phép tính</h2><ul><li><code>+</code> <code>-</code> <code>*</code> như bình thường</li><li><code>/</code> giữa hai số nguyên thì bỏ phần lẻ: <code>17 / 5</code> là 3. Muốn ra 3.4 thì viết <code>17.0 / 5</code></li><li><code>%</code> chia lấy dư: <code>17 % 5</code> là 2</li><li><code>pow(2, 10)</code> là lũy thừa, kết quả là số thực</li></ul><p>Biến chưa gán giá trị thì chứa rác, không phải 0. Luôn gán lúc khai báo.</p>
+--- t0 start
+int dai = 12, rong = 5;
+--- t0 answer
+int dai = 12, rong = 5;
+cout << dai * rong << "\n";
+cout << (dai + rong) * 2 << "\n";
+--- t1 start
+int phut = 200;
+--- t1 answer
+int phut = 200;
+cout << phut / 60 << " " << phut % 60 << "\n";
+--- t1 hint
+Hai số nguyên chia nhau là đã bỏ phần lẻ, nên số giờ là phut / 60. Số phút còn lại là phần dư. Nhớ in một dấu cách ở giữa.
+
+=== co-so/nhap
+--- lead
+Chương trình hữu ích khi nó nhận dữ liệu từ người dùng. Trong C++, kiểu của biến quyết định máy đọc dữ liệu đó thành chữ hay thành số.
+--- 0
+<h2>cin đọc theo kiểu của biến</h2><p>Ô "Dữ liệu nhập" bên dưới thay cho việc gõ phím. <code>cin >> a</code> bỏ qua khoảng trắng và xuống dòng, rồi đọc một giá trị vừa với kiểu của <code>a</code>. Chạy thử và xem cùng một phép cộng ra hai kết quả.</p>
+--- 1
+string a, b;
+cin >> a >> b;
+cout << a + b << "\n";
+cout << stoi(a) + stoi(b) << "\n";
+--- 2
+<p>Cộng hai chuỗi là nối chúng lại, nên "3" + "4" ra "34". <code>stoi</code> đổi chuỗi sang số. Thường thì khai báo luôn <code>int a, b;</code> là đọc ra số ngay.</p><h2>Các kiểu hay gặp</h2><ul><li><code>int</code>: số nguyên tới khoảng 2 tỉ, lớn hơn thì dùng <code>long long</code></li><li><code>double</code>: số thập phân, như 3.5</li><li><code>string</code>: chuỗi, như "Huế". <code>char</code> là một ký tự, đặt trong nháy đơn</li><li><code>bool</code>: <code>true</code> hoặc <code>false</code>, in ra thành 1 hoặc 0</li></ul><h2>Làm tròn khi in</h2><p><code>fixed &lt;&lt; setprecision(2)</code> đặt trước số cần in: hai chữ số thập phân.</p>
+--- 3
+string ten = "Lan";
+double diem = 25 / 3.0;
+cout << ten << " được " << fixed << setprecision(2) << diem << " điểm\n";
+--- t0 start
+int a, b;
+--- t0 answer
+int a, b;
+cin >> a >> b;
+cout << a * b << "\n";
+--- t0 hint
+Đọc bằng cin >> a >> b rồi in tích. Chỉ in đúng kết quả, đừng in thêm lời nhắc như "Nhập số:".
+--- t1 start
+double can, cao;
+--- t1 answer
+double can, cao;
+cin >> can >> cao;
+cout << fixed << setprecision(1) << can / (cao * cao) << "\n";
+--- t1 hint
+Bình phương viết là cao * cao, nhớ đặt trong ngoặc. Làm tròn bằng fixed << setprecision(1).
+=== co-so/re-nhanh
+--- 0
+<h2>if, else if, else</h2><p>Máy xét điều kiện từ trên xuống và chỉ chạy nhánh đầu tiên đúng. Các lệnh trong cặp <code>{ }</code> là các lệnh thuộc nhánh đó.</p>
+--- 1
+double diem;
+cin >> diem;
+if (diem >= 8) {
+    cout << "Giỏi\n";
+} else if (diem >= 6.5) {
+    cout << "Khá\n";
+} else if (diem >= 5) {
+    cout << "Trung bình\n";
+} else {
+    cout << "Học lại\n";
+}
+--- 2
+<p>Vì đã qua nhánh thứ nhất nên tới <code>diem >= 6.5</code> ta biết chắc điểm nhỏ hơn 8, không cần viết lại. Đảo thứ tự các nhánh thì chương trình sai: thử đưa <code>>= 5</code> lên đầu xem.</p><h2>So sánh và kết hợp</h2><ul><li><code>==</code> bằng nhau, <code>!=</code> khác nhau. Viết nhầm <code>if (x = 5)</code> thì C++ không báo lỗi: nó gán 5 cho x rồi coi là đúng.</li><li><code>&&</code>: cả hai cùng đúng. <code>||</code>: ít nhất một cái đúng. <code>!</code>: đảo lại.</li></ul>
+--- 3
+int tuoi = 20;
+bool co_ve = false;
+cout << boolalpha;   // in true, false thay vì 1, 0
+cout << (tuoi >= 18 && co_ve) << "\n";
+cout << (tuoi >= 18 || co_ve) << "\n";
+cout << !co_ve << "\n";
+--- t0 start
+int n;
+cin >> n;
+--- t0 answer
+int n;
+cin >> n;
+if (n % 2 == 0) {
+    cout << "chan\n";
+} else {
+    cout << "le\n";
+}
+--- t1 start
+int nam;
+cin >> nam;
+--- t1 answer
+int nam;
+cin >> nam;
+if (nam % 400 == 0 || (nam % 4 == 0 && nam % 100 != 0)) {
+    cout << "nhuan\n";
+} else {
+    cout << "khong\n";
+}
+--- t1 hint
+Có hai trường hợp nhuận, nối bằng ||: chia hết 400, hoặc (chia hết 4 và không chia hết 100).
+=== co-so/vong-for
+--- 0
+<h2>Ba phần trong ngoặc</h2><p><code>for (int i = 0; i &lt; 5; i++)</code> đọc là: bắt đầu từ 0, còn nhỏ hơn 5 thì chạy tiếp, mỗi lượt tăng 1. Nó cho 0, 1, 2, 3, 4. Đếm lùi từng 2 thì viết <code>for (int i = 10; i > 0; i -= 2)</code>.</p>
+--- 1
+for (int i = 1; i <= 3; i++) {
+    cout << "Lần " << i << "\n";
+}
+cout << "Xong\n";
+--- 3
+int tong = 0;
+for (int i = 1; i <= 5; i++) {
+    tong += i;
+    cout << "i = " << i << " tong = " << tong << "\n";
+}
+cout << "Kết quả: " << tong << "\n";
+--- 4
+<p>Đặt <code>int tong = 0</code> vào trong vòng lặp là lỗi kinh điển: mỗi vòng nó lại về 0, và ra khỏi vòng lặp thì biến đó không còn. Thử chuyển dòng đó vào trong để xem.</p>
+--- t0 start
+int n;
+cin >> n;
+--- t0 answer
+int n;
+cin >> n;
+int tong = 0;
+for (int i = 2; i <= n; i += 2) {
+    tong += i;
+}
+cout << tong << "\n";
+--- t0 hint
+Bắt đầu từ 2 và mỗi lượt cộng 2 (i += 2) là đi qua đúng các số chẵn. Nhớ dùng <= để lấy cả n.
+--- t1 start
+int n;
+cin >> n;
+--- t1 answer
+int n;
+cin >> n;
+for (int i = 1; i <= n; i++) {
+    cout << string(i, '*') << "\n";
+}
+--- t1 hint
+string(3, '*') tạo chuỗi "***". Hoặc dùng hai vòng lặp lồng nhau, vòng trong in từng dấu sao.
+=== co-so/vong-while
+--- 1
+double tien = 100;
+int nam = 0;
+while (tien < 200) {
+    tien *= 1.07;
+    nam++;
+}
+cout << "Lãi 7% mỗi năm thì gấp đôi sau " << nam << " năm\n";
+--- 2
+<p>Trong thân vòng lặp phải có gì đó làm điều kiện thay đổi. Quên thì vòng lặp chạy mãi. Ở đây máy biên dịch tự dừng sau 20 giây, còn trên máy bạn thì bấm Ctrl+C.</p><h2>break và continue</h2><p><code>break</code> thoát hẳn khỏi vòng lặp. <code>continue</code> bỏ phần còn lại của lượt này và sang lượt sau.</p>
+--- 3
+string dong;
+while (cin >> dong) {
+    if (dong == "het") break;
+    int x = stoi(dong);
+    cout << "Bình phương: " << x * x << "\n";
+}
+--- t0 start
+int n, tong = 0;
+cin >> n;
+--- t0 answer
+int n, tong = 0;
+cin >> n;
+while (n > 0) {
+    tong += n % 10;
+    n /= 10;
+}
+cout << tong << "\n";
+--- t0 hint
+n % 10 là chữ số cuối, n / 10 là phần còn lại sau khi bỏ chữ số cuối.
+--- t1 start
+int so;
+cin >> so;
+--- t1 answer
+int so;
+cin >> so;
+int lon = so;
+while (so != 0) {
+    if (so > lon) lon = so;
+    cin >> so;
+}
+cout << lon << "\n";
+
+=== co-so/danh-sach
+--- 0
+<h2>Vị trí bắt đầu từ 0</h2><p>Danh sách co giãn được trong C++ là <code>vector</code>, trong ngoặc nhọn ghi kiểu phần tử. Vector n phần tử có vị trí từ 0 đến n - 1. <code>back()</code> là phần tử cuối.</p>
+--- 1
+vector<int> diem = {7, 9, 4};
+cout << diem[0] << " " << diem.back() << " " << diem.size() << "\n";
+diem.push_back(10);
+diem[2] = 5;
+for (int x : diem) cout << x << " ";
+cout << "\n";
+--- 2
+<p>Truy cập ra ngoài, ví dụ <code>diem[99]</code>, là lỗi nguy hiểm nhất của C++: thường không có thông báo nào, chương trình đọc nhầm bộ nhớ và chạy sai. Trang này bật chế độ kiểm tra để dừng lại đúng lúc đó. Code của bạn có thể dùng <code>diem.at(i)</code> để được kiểm tra.</p><h2>Đi qua danh sách</h2><p>Cần giá trị thì viết <code>for (int x : diem)</code>. Cần cả vị trí thì dùng vòng for đếm. <code>auto</code> để máy tự đoán kiểu.</p>
+--- 3
+vector<string> mon = {"Toán", "Lý", "Hóa"};
+for (const string& m : mon) {
+    cout << m << "\n";
+}
+for (int i = 0; i < (int)mon.size(); i++) {
+    cout << i << " " << mon[i] << "\n";
+}
+--- 4
+<h2>Gán là chép, dấu & là dùng chung</h2><p>Khác nhiều ngôn ngữ, <code>b = a</code> trong C++ chép cả vector sang một bản mới. Muốn hai tên cùng trỏ vào một chỗ thì khai báo tham chiếu bằng dấu <code>&</code>.</p>
+--- 5
+vector<int> a = {1, 2};
+vector<int> b = a;    // bản chép riêng
+vector<int>& c = a;   // tên khác của a
+b.push_back(9);
+c.push_back(3);
+for (int x : a) cout << x << " ";
+cout << "\n";
+--- t0 start
+vector<int> so;
+int x;
+while (cin >> x) so.push_back(x);
+--- t0 answer
+vector<int> so;
+int x;
+while (cin >> x) so.push_back(x);
+double tong = 0;
+for (int s : so) tong += s;
+cout << fixed << setprecision(2) << tong / so.size() << "\n";
+--- t0 hint
+Cộng dồn rồi chia cho so.size(). Khai báo tong là double để phép chia giữ phần lẻ. Dòng có sẵn đã đọc hết các số giúp bạn.
+--- t1 start
+vector<int> ket_qua;
+int x;
+while (cin >> x) {
+}
+--- t1 answer
+vector<int> ket_qua;
+int x;
+while (cin >> x) {
+    if (find(ket_qua.begin(), ket_qua.end(), x) == ket_qua.end()) {
+        ket_qua.push_back(x);
+    }
+}
+for (int k : ket_qua) cout << k << " ";
+cout << "\n";
+--- t1 hint
+find(ket_qua.begin(), ket_qua.end(), x) trả về ket_qua.end() khi không tìm thấy. Bạn cũng có thể tự dò bằng một vòng lặp.
+=== co-so/chuoi
+--- 0
+<h2>Chuỗi giống danh sách ký tự</h2><p>Lấy từng ký tự và cắt đoạn như vector. Trong C++ chuỗi sửa được tại chỗ: <code>s[0] = 'h'</code>. Ví dụ dùng chữ không dấu, vì C++ đếm theo byte và một chữ có dấu như "ọ" chiếm ba byte.</p>
+--- 1
+string s = "Hoc lap trinh";
+cout << s.size() << " " << s[0] << " " << s.back() << "\n";
+cout << s.substr(4, 3) << "\n";   // từ vị trí 4, lấy 3 ký tự
+string nguoc = s;
+reverse(nguoc.begin(), nguoc.end());
+cout << nguoc << "\n";
+--- 2
+<h2>Những thao tác dùng hằng ngày</h2><ul><li><code>getline(cin, s)</code> đọc cả dòng, còn <code>cin >> s</code> chỉ đọc một từ</li><li><code>tolower(c)</code>, <code>toupper(c)</code> đổi hoa thường từng ký tự, <code>isdigit(c)</code> kiểm tra chữ số</li><li><code>s.find("an")</code> tìm vị trí, không có thì trả về <code>string::npos</code></li><li><code>stringstream</code> biến chuỗi thành một nguồn đọc được như <code>cin</code>, dùng để tách chuỗi</li></ul>
+--- 3
+stringstream dong("Lan,Huy,Minh");
+vector<string> ten;
+string phan;
+while (getline(dong, phan, ',')) {
+    ten.push_back(phan);
+}
+for (int i = 0; i < (int)ten.size(); i++) {
+    cout << (i > 0 ? " - " : "") << ten[i];
+}
+cout << "\n";
+--- t0 start
+string s;
+getline(cin, s);
+--- t0 answer
+string s, sach;
+getline(cin, s);
+for (char c : s) {
+    if (c != ' ') sach += tolower(c);
+}
+string nguoc(sach.rbegin(), sach.rend());
+cout << (sach == nguoc ? "co" : "khong") << "\n";
+--- t0 hint
+Tạo chuỗi mới chỉ gồm các ký tự khác dấu cách, đã qua tolower. Rồi so nó với bản đảo ngược của chính nó.
+--- t1 start
+string tu;
+while (cin >> tu) {
+}
+--- t1 answer
+string tu;
+while (cin >> tu) {
+    for (char& c : tu) c = tolower(c);
+    tu[0] = toupper(tu[0]);
+    cout << tu << " ";
+}
+cout << "\n";
+--- t1 hint
+cin >> tu tự bỏ mọi khoảng trắng thừa. Với mỗi từ: đổi hết sang chữ thường, rồi viết hoa tu[0].
+=== co-so/ham
+--- 0
+<h2>Kiểu trả về, tên, tham số</h2><p>Hàm khai báo kiểu của kết quả ở đầu và kiểu của từng tham số. Hàm phải đứng trên <code>main</code> thì <code>main</code> mới thấy.</p>
+--- 1
+int tien_dien(int so_kwh) {
+    if (so_kwh <= 100) {
+        return so_kwh * 2000;
+    }
+    return 100 * 2000 + (so_kwh - 100) * 2500;
+}
+@main
+cout << tien_dien(80) << "\n";
+cout << tien_dien(150) << "\n";
+--- 2
+<p>Gặp <code>return</code> là hàm dừng ngay và trả kết quả về nơi gọi. Vì vậy sau <code>if</code> có <code>return</code> thì không cần <code>else</code>.</p><h2>return khác cout</h2><p><code>cout</code> cho người xem, <code>return</code> cho chương trình dùng tiếp. Hàm chỉ in mà không trả về gì thì khai báo kiểu <code>void</code>.</p>
+--- 3
+void cong_in(int a, int b) {
+    cout << a + b << "\n";
+}
+
+int cong(int a, int b) {
+    return a + b;
+}
+@main
+cong_in(2, 3);
+int y = cong(2, 3);
+cout << "y là " << y << ", dùng tiếp được: " << y * 10 << "\n";
+--- 4
+<h2>Tham số được chép vào hàm</h2><p>Sửa tham số bên trong hàm không ảnh hưởng tới biến bên ngoài, vì hàm nhận một bản chép. Chuỗi và vector chép thì tốn, nên hay viết <code>const string& s</code>: dùng chung, và hứa không sửa.</p><p>Từ bài này trở đi, đề sẽ yêu cầu viết hàm. Bạn không cần viết <code>main</code>, <code>cin</code> hay <code>cout</code>, trang sẽ tự gọi hàm của bạn với nhiều giá trị để chấm.</p>
+--- t0 start
+bool la_nguyen_to(int n) {
+}
+--- t0 answer
+bool la_nguyen_to(int n) {
+    if (n < 2) return false;
+    for (int i = 2; i * i <= n; i++) {
+        if (n % i == 0) return false;
+    }
+    return true;
+}
+--- t0 hint
+Số nhỏ hơn 2 không phải nguyên tố. Thử chia cho các số từ 2 khi i * i <= n, gặp số chia hết thì return false ngay. Hết vòng lặp mới return true.
+--- t1 start
+int dem_nguyen_am(string s) {
+}
+--- t1 answer
+int dem_nguyen_am(string s) {
+    int dem = 0;
+    for (char c : s) {
+        c = tolower(c);
+        if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u') dem++;
+    }
+    return dem;
+}
+--- t1 hint
+Đổi từng ký tự bằng tolower(c) rồi so với 'a', 'e', 'i', 'o', 'u'. Ký tự đặt trong nháy đơn.
+=== ky-thuat/chia-nho
+--- 1
+double trung_binh(const vector<int>& diem) {
+    double tong = 0;
+    for (int d : diem) tong += d;
+    return tong / diem.size();
+}
+
+string xep_loai(double tb) {
+    if (tb >= 8) return "Giỏi";
+    if (tb >= 6.5) return "Khá";
+    return "Trung bình";
+}
+
+void in_dong(string ten, const vector<int>& diem) {
+    double tb = trung_binh(diem);
+    cout << left << setw(6) << ten << right << setw(5) << fixed << setprecision(1) << tb << "  " << xep_loai(tb) << "\n";
+}
+@main
+in_dong("Lan", {9, 8, 9});
+in_dong("Huy", {6, 7, 7});
+in_dong("Minh", {5, 6, 4});
+--- t0 start
+bool co_so(string s) {
+}
+
+bool co_hoa(string s) {
+}
+
+bool mat_khau_manh(string s) {
+}
+--- t0 answer
+bool co_so(string s) {
+    for (char c : s) if (isdigit(c)) return true;
+    return false;
+}
+
+bool co_hoa(string s) {
+    for (char c : s) if (isupper(c)) return true;
+    return false;
+}
+
+bool mat_khau_manh(string s) {
+    return s.size() >= 8 && co_so(s) && co_hoa(s);
+}
+--- t0 hint
+isdigit(c) kiểm tra chữ số, isupper(c) kiểm tra chữ hoa. Lặp qua từng ký tự, gặp là return true.
+
+=== ky-thuat/tu-dien
+--- lead
+Vector tìm theo vị trí. Nhưng ngoài đời ta tìm theo tên, theo mã, theo số điện thoại. map làm việc đó, và làm rất nhanh.
+--- 1
+map<string, int> gia = {{"tra sua", 35000}, {"ca phe", 25000}};
+gia["nuoc cam"] = 30000;
+cout << gia["ca phe"] << "\n";
+cout << gia.count("sinh to") << "\n";
+for (auto& [mon, tien] : gia) {
+    cout << mon << " " << tien << "\n";
+}
+--- 2
+<p>Coi chừng: chỉ cần đọc <code>gia["sinh to"]</code> là C++ tự tạo khóa đó với giá trị 0. Muốn hỏi có hay không thì dùng <code>gia.count("sinh to")</code>. <code>map</code> giữ khóa theo thứ tự tăng dần. <code>unordered_map</code> không giữ thứ tự nhưng tra nhanh hơn.</p><h2>Khuôn đếm</h2><p>Đếm số lần xuất hiện là bài gặp đi gặp lại. Nhờ tính chất tự tạo số 0 ở trên, khuôn này rất gọn:</p>
+--- 3
+map<char, int> dem;
+for (char c : string("banana")) {
+    dem[c]++;
+}
+for (auto& [c, so] : dem) {
+    cout << c << ": " << so << "\n";
+}
+--- 4
+<h2>set: chỉ quan tâm có hay không</h2><p><code>set</code> không có phần tử trùng, và <code>count</code> trả lời rất nhanh dù có triệu phần tử. Với vector, máy phải dò từng cái.</p>
+--- 5
+set<string> lop_a = {"Lan", "Huy", "Minh"};
+set<string> lop_b = {"Huy", "An"};
+for (auto& ten : lop_a) {
+    if (lop_b.count(ten)) cout << "Có ở cả hai: " << ten << "\n";
+}
+set<string> gop = lop_a;
+gop.insert(lop_b.begin(), lop_b.end());
+cout << "Gộp lại có " << gop.size() << " người\n";
+--- t0 start
+map<string, int> dem_tu(string cau) {
+    map<string, int> dem;
+
+    return dem;
+}
+--- t0 answer
+map<string, int> dem_tu(string cau) {
+    map<string, int> dem;
+    for (char& c : cau) c = tolower(c);
+    stringstream dong(cau);
+    string tu;
+    while (dong >> tu) dem[tu]++;
+    return dem;
+}
+--- t0 hint
+Đổi cả câu sang chữ thường, bỏ vào stringstream, rồi đọc từng từ bằng dong >> tu và dùng khuôn đếm ở trên.
+--- t1 start
+bool hai_so(vector<int> ds, int dich) {
+    set<int> da_gap;
+}
+--- t1 answer
+bool hai_so(vector<int> ds, int dich) {
+    set<int> da_gap;
+    for (int x : ds) {
+        if (da_gap.count(dich - x)) return true;
+        da_gap.insert(x);
+    }
+    return false;
+}
+=== ky-thuat/mang-hai-chieu
+--- lead
+Bàn cờ, ảnh, bảng điểm đều có hàng và cột. Ta biểu diễn chúng bằng vector chứa vector.
+--- 0
+<h2>Hàng trước, cột sau</h2><p><code>a[i][j]</code> là hàng i, cột j. <code>a.size()</code> là số hàng, <code>a[0].size()</code> là số cột.</p>
+--- 1
+vector<vector<int>> a = {
+    {1, 2, 3},
+    {4, 5, 6},
+};
+cout << a[1][2] << "\n";
+for (auto& hang : a) {
+    int tong = 0;
+    for (int x : hang) tong += x;
+    cout << "Tổng hàng: " << tong << "\n";
+}
+for (int j = 0; j < (int)a[0].size(); j++) {
+    int tong = 0;
+    for (int i = 0; i < (int)a.size(); i++) tong += a[i][j];
+    cout << "Cột " << j << " tổng " << tong << "\n";
+}
+--- 2
+<h2>Tạo bảng trống</h2><p>Đọc từ trong ra: một hàng là <code>vector&lt;int>(3, 0)</code>, ba số 0. Bảng là 2 bản chép của hàng đó. Vì là bản chép nên sửa hàng này không ảnh hưởng hàng kia.</p><p>Bạn sẽ gặp cả <code>int a[2][3]</code>. Kích thước của nó phải biết trước lúc biên dịch và khó truyền vào hàm, nên ở đây ta dùng vector.</p>
+--- 3
+vector<vector<int>> bang(2, vector<int>(3, 0));
+bang[0][0] = 9;
+for (auto& hang : bang) {
+    for (int x : hang) cout << x << " ";
+    cout << "\n";
+}
+--- t0 start
+vector<vector<int>> chuyen_vi(vector<vector<int>> a) {
+}
+--- t0 answer
+vector<vector<int>> chuyen_vi(vector<vector<int>> a) {
+    int h = a.size(), c = a[0].size();
+    vector<vector<int>> kq(c, vector<int>(h));
+    for (int i = 0; i < h; i++) {
+        for (int j = 0; j < c; j++) kq[j][i] = a[i][j];
+    }
+    return kq;
+}
+--- t0 hint
+Bảng kết quả có a[0].size() hàng và a.size() cột. Ô kq[j][i] lấy từ a[i][j].
+--- t1 start
+int dem_min(vector<vector<int>> b, int h, int c) {
+}
+--- t1 answer
+int dem_min(vector<vector<int>> b, int h, int c) {
+    int dem = 0, hang = b.size(), cot = b[0].size();
+    for (int i = h - 1; i <= h + 1; i++) {
+        for (int j = c - 1; j <= c + 1; j++) {
+            bool giua = i == h && j == c;
+            if (!giua && i >= 0 && i < hang && j >= 0 && j < cot) dem += b[i][j];
+        }
+    }
+    return dem;
+}
+--- t1 hint
+Lặp i từ h - 1 tới h + 1 và j từ c - 1 tới c + 1. Bỏ ô chính giữa và ô nằm ngoài bảng. Cất b.size() vào biến int trước khi so, vì size() là số không âm và so với số âm sẽ sai.
+
+=== ky-thuat/de-quy
+--- 1
+int giai_thua(int n, int muc = 0) {
+    cout << string(muc * 2, ' ') << "giai_thua(" << n << ")\n";
+    if (n == 0) return 1;
+    int ket_qua = n * giai_thua(n - 1, muc + 1);
+    cout << string(muc * 2, ' ') << "-> " << ket_qua << "\n";
+    return ket_qua;
+}
+@main
+giai_thua(4);
+--- 2
+<p>Các lời gọi xếp chồng lên nhau: lời gọi ngoài phải đợi lời gọi trong xong. Chồng này chỉ có vài MB. Đầy thì chương trình sập với thông báo cộc lốc <code>Segmentation fault</code>.</p>
+--- 4
+int goi = 0;
+int fib(int n) {
+    goi++;
+    return n < 2 ? n : fib(n - 1) + fib(n - 2);
+}
+
+map<int, int> nho;
+int fib2(int n) {
+    if (n < 2) return n;
+    if (!nho.count(n)) nho[n] = fib2(n - 1) + fib2(n - 2);
+    return nho[n];
+}
+@main
+int kq = fib(20);
+cout << kq << " sau " << goi << " lần gọi\n";
+kq = fib2(20);
+cout << kq << " chỉ tính " << nho.size() << " lần\n";
+--- t0 start
+vector<int> dem_nguoc(int n) {
+}
+--- t0 answer
+vector<int> dem_nguoc(int n) {
+    if (n == 0) return {0};
+    vector<int> kq = {n};
+    for (int x : dem_nguoc(n - 1)) kq.push_back(x);
+    return kq;
+}
+--- t0 ask
+Viết hàm đệ quy <code>dem_nguoc(n)</code> trả về vector từ n về 0. Được dùng vòng lặp để nối hai vector, nhưng không dùng để đếm.
+--- t0 hint
+Khi n là 0 thì trả về {0}. Còn lại là n đứng đầu, theo sau là mọi phần tử của dem_nguoc(n - 1).
+--- t1 ask
+Danh sách có thể chứa danh sách con, lồng bao nhiêu lớp cũng được. Mỗi <code>Phan</code> hoặc là một số, hoặc là một danh sách <code>con</code>. Viết hàm <code>tong_long(ds)</code> trả về tổng mọi số.
+--- t1 start
+struct Phan {
+    bool la_so;
+    int so = 0;
+    vector<Phan> con;
+    Phan(int x) : la_so(true), so(x) {}
+    Phan(initializer_list<Phan> ds) : la_so(false), con(ds) {}
+};
+
+int tong_long(vector<Phan> ds) {
+    int tong = 0;
+    for (const Phan& x : ds) {
+    }
+    return tong;
+}
+--- t1 answer
+struct Phan {
+    bool la_so;
+    int so = 0;
+    vector<Phan> con;
+    Phan(int x) : la_so(true), so(x) {}
+    Phan(initializer_list<Phan> ds) : la_so(false), con(ds) {}
+};
+
+int tong_long(vector<Phan> ds) {
+    int tong = 0;
+    for (const Phan& x : ds) {
+        tong += x.la_so ? x.so : tong_long(x.con);
+    }
+    return tong;
+}
+--- t1 hint
+Nếu x.la_so thì cộng x.so. Nếu không thì gọi lại chính tong_long(x.con). Không cần sửa struct Phan.
+=== ky-thuat/ngoai-le
+--- 0
+<h2>try và catch</h2>
+--- 1
+int doc_tuoi(string s) {
+    try {
+        int tuoi = stoi(s);
+        return tuoi >= 0 && tuoi <= 150 ? tuoi : -1;
+    } catch (const invalid_argument& e) {
+        return -1;
+    }
+}
+@main
+for (string s : {"20", "hai mươi", "-5"}) {
+    cout << s << " -> " << doc_tuoi(s) << "\n";
+}
+--- 2
+<p>Chỉ bắt đúng loại lỗi mình biết cách xử lý. <code>catch (...)</code> bắt tất cả, nên giấu luôn cả những lỗi bạn không ngờ tới. Và không phải chuyện sai nào cũng thành ngoại lệ: chia số nguyên cho 0 hay truy cập ngoài vector làm chương trình sập thẳng, <code>catch</code> không đỡ được.</p><h2>Tự báo lỗi bằng throw</h2><p>Hàm nhận dữ liệu vô lý thì báo ngay tại chỗ. Trả về một con số sai rồi để chỗ khác hỏng thì khó tìm hơn nhiều.</p>
+--- 3
+int chia_tien(int tong, int so_nguoi) {
+    if (so_nguoi <= 0) {
+        throw invalid_argument("số người phải lớn hơn 0");
+    }
+    return tong / so_nguoi;
+}
+@main
+try {
+    cout << chia_tien(300000, 0) << "\n";
+} catch (const invalid_argument& e) {
+    cout << "Không chia được: " << e.what() << "\n";
+}
+--- t0 start
+int tong_hop_le(vector<string> ds) {
+}
+--- t0 answer
+int tong_hop_le(vector<string> ds) {
+    int tong = 0;
+    for (const string& s : ds) {
+        try {
+            size_t het;
+            int n = stoi(s, &het);
+            if (het == s.size()) tong += n;
+        } catch (const invalid_argument&) {
+        }
+    }
+    return tong;
+}
+--- t0 hint
+stoi("2.5") không báo lỗi mà cho 2, vì nó dừng ở ký tự lạ. Viết size_t het; stoi(s, &het): het cho biết đã đọc mấy ký tự, chỉ cộng khi het bằng s.size().
+--- t1 ask
+Viết hàm <code>rut_tien(so_du, so_tien)</code> trả về số dư mới. Báo <code>invalid_argument</code> nếu số tiền không lớn hơn 0 hoặc vượt quá số dư.
+--- t1 start
+int rut_tien(int so_du, int so_tien) {
+}
+--- t1 answer
+int rut_tien(int so_du, int so_tien) {
+    if (so_tien <= 0) throw invalid_argument("số tiền phải lớn hơn 0");
+    if (so_tien > so_du) throw invalid_argument("không đủ số dư");
+    return so_du - so_tien;
+}
+--- t1 hint
+Kiểm tra hai điều kiện sai trước bằng if và throw invalid_argument("..."), rồi mới return.
+=== ky-thuat/go-loi
+--- 0
+<h2>C++ sập mà không nói vì sao</h2><p>Lỗi lúc biên dịch thì có số dòng, hãy đọc lỗi <b>đầu tiên</b>, các lỗi sau thường chỉ là hệ quả. Lỗi lúc chạy thì C++ gần như im lặng. Chạy thử đoạn này:</p>
+--- 1
+int trung_binh(vector<int> ds) {
+    int tong = 0;
+    for (int x : ds) tong += x;
+    return tong / (int)ds.size();
+}
+@main
+cout << trung_binh({8, 9}) << endl;
+cout << trung_binh({}) << endl;
+--- 2
+<p><code>SIGFPE</code> nghĩa là chia cho 0. Phép chia nằm trong <code>trung_binh</code>, nhưng dòng đó không sai. Nguyên nhân là vector rỗng ở dòng cuối của <code>main</code>. Nơi phát lỗi và nơi gây lỗi thường khác nhau.</p><p>Trên máy bạn, biên dịch thêm <code>-g -fsanitize=address,undefined</code> thì chương trình sẽ nói rõ sai ở dòng nào. Đây là thói quen đáng giá nhất khi học C++.</p>
+--- 4
+int lon_nhat(vector<int> ds) {
+    int lon = ds[0];
+    for (int x : ds) {
+        if (x > lon) lon = x;
+    }
+    return lon;
+}
+@main
+assert(lon_nhat({3, 9, 4}) == 9);
+assert(lon_nhat({-5, -2}) == -2);
+assert(lon_nhat({7}) == 7);
+cout << "Mọi phép thử đều đạt\n";
+--- t0 start
+int tim(vector<int> ds, int x) {
+    for (int i = 0; i < (int)ds.size(); i++) {
+        if (ds[i] == x) {
+            return i;
+        } else {
+            return -1;
+        }
+    }
+    return -1;
+}
+--- t0 answer
+int tim(vector<int> ds, int x) {
+    for (int i = 0; i < (int)ds.size(); i++) {
+        if (ds[i] == x) return i;
+    }
+    return -1;
+}
+--- t1 start
+vector<int> bo_am(vector<int> ds) {
+    for (int i = 0; i < (int)ds.size(); i++) {
+        if (ds[i] < 0) {
+            ds.erase(ds.begin() + i);   // xóa phần tử ở vị trí i
+        }
+    }
+    return ds;
+}
+--- t1 answer
+vector<int> bo_am(vector<int> ds) {
+    vector<int> kq;
+    for (int x : ds) {
+        if (x >= 0) kq.push_back(x);
+    }
+    return kq;
+}
+--- t1 hint
+Xóa phần tử trong lúc đang lặp làm các phần tử sau dồn lên và bị bỏ qua. Hãy tạo vector mới chứa các số không âm.
+
+=== huong-doi-tuong/lop
+--- 1
+class SinhVien {
+public:
+    string ten;
+    double diem;
+
+    SinhVien(string ten, double diem) : ten(ten), diem(diem) {}
+
+    bool dau() const {
+        return diem >= 5;
+    }
+};
+@main
+SinhVien a("Lan", 8);
+SinhVien b("Huy", 4);
+cout << boolalpha;
+cout << a.ten << " " << a.dau() << "\n";
+cout << b.ten << " " << b.dau() << "\n";
+--- 2
+<ul><li>Hàm cùng tên với lớp là <b>hàm tạo</b>, chạy khi tạo đối tượng. Phần sau dấu hai chấm đặt giá trị ban đầu cho từng thuộc tính.</li><li><code>public:</code> cho phép bên ngoài dùng. Không ghi thì <code>class</code> coi là riêng tư, còn <code>struct</code> coi là công khai.</li><li><code>this</code> là con trỏ tới đối tượng đang gọi, thường không cần viết. <code>const</code> sau tên hàm là lời hứa không sửa đối tượng.</li><li>Đừng quên dấu chấm phẩy sau <code>}</code> cuối lớp.</li></ul><h2>In cho dễ đọc</h2><p>Dạy cho <code>cout</code> biết cách in đối tượng của bạn bằng cách định nghĩa <code>operator&lt;&lt;</code>.</p>
+--- 3
+struct Diem {
+    int x, y;
+};
+
+ostream& operator<<(ostream& ra, const Diem& d) {
+    return ra << "(" << d.x << ", " << d.y << ")";
+}
+@main
+Diem a = {1, 2}, b = {3, 4};
+cout << a << " " << b << "\n";
+--- t0 start
+class HinhChuNhat {
+    int dai, rong;
+public:
+    HinhChuNhat(int dai, int rong) : dai(dai), rong(rong) {}
+
+};
+--- t0 answer
+class HinhChuNhat {
+    int dai, rong;
+public:
+    HinhChuNhat(int dai, int rong) : dai(dai), rong(rong) {}
+
+    int dien_tich() const { return dai * rong; }
+
+    bool la_vuong() const { return dai == rong; }
+};
+--- t0 hint
+Hàm tạo đã có sẵn. Thêm hai phương thức vào phần public, dùng thẳng dai và rong.
+=== huong-doi-tuong/dong-goi
+--- 1
+class TaiKhoan {
+    int so_du = 0;   // riêng tư: bên ngoài không đụng tới được
+
+public:
+    void nap(int tien) {
+        if (tien <= 0) throw invalid_argument("số tiền phải lớn hơn 0");
+        so_du += tien;
+    }
+
+    int xem_so_du() const { return so_du; }
+};
+@main
+TaiKhoan tk;
+tk.nap(500);
+cout << tk.xem_so_du() << "\n";
+try {
+    tk.nap(-100);
+} catch (const invalid_argument& e) {
+    cout << "Từ chối: " << e.what() << "\n";
+}
+--- 3
+<h2>private cấm thật sự</h2><p>Viết <code>tk.so_du = -5</code> ở ngoài lớp thì chương trình không biên dịch được. Lỗi hiện ra trước khi chạy, rẻ hơn nhiều so với lỗi hiện ra khi khách đang dùng.</p>
+--- t0 ask
+Viết lớp <code>GioHang</code> có <code>them(ten, gia, so_luong)</code> và <code>tong()</code>. Thêm trùng tên thì cộng dồn số lượng. Báo <code>invalid_argument</code> nếu số lượng nhỏ hơn 1.
+--- t0 start
+class GioHang {
+    map<string, pair<int, int>> mon;   // tên -> (giá, số lượng)
+
+public:
+
+};
+--- t0 answer
+class GioHang {
+    map<string, pair<int, int>> mon;
+
+public:
+    void them(string ten, int gia, int so_luong) {
+        if (so_luong < 1) throw invalid_argument("số lượng phải từ 1");
+        mon[ten].first = gia;
+        mon[ten].second += so_luong;
+    }
+
+    int tong() const {
+        int tong = 0;
+        for (auto& [ten, m] : mon) tong += m.first * m.second;
+        return tong;
+    }
+};
+--- t0 hint
+mon[ten] tự tạo cặp (0, 0) khi chưa có. .first là giá, .second là số lượng, nên cộng dồn chỉ cần mon[ten].second += so_luong.
+
+=== huong-doi-tuong/ke-thua
+--- 1
+class NhanVien {
+public:
+    string ten;
+    double luong_cb;
+
+    NhanVien(string ten, double luong_cb) : ten(ten), luong_cb(luong_cb) {}
+    virtual double luong() const { return luong_cb; }
+};
+
+class BanHang : public NhanVien {
+    double doanh_so;
+
+public:
+    BanHang(string ten, double luong_cb, double doanh_so) : NhanVien(ten, luong_cb), doanh_so(doanh_so) {}
+    double luong() const override { return NhanVien::luong() + doanh_so * 0.05; }
+};
+@main
+NhanVien lan("Lan", 10);
+BanHang huy("Huy", 8, 100);
+vector<NhanVien*> ds = {&lan, &huy};
+for (NhanVien* nv : ds) {
+    cout << nv->ten << " " << nv->luong() << "\n";
+}
+--- 2
+<p>Vòng lặp ở cuối chỉ gọi <code>nv->luong()</code>, mỗi đối tượng tự biết cách tính. Đó là đa hình. Thêm loại nhân viên thứ ba thì không phải sửa vòng lặp.</p><h2>Hai điều kiện riêng của C++</h2><ul><li>Phương thức ở lớp cha phải có <code>virtual</code>. Thiếu nó, C++ luôn gọi bản của lớp cha. Thử xóa <code>virtual</code> và <code>override</code> để xem lương của Huy.</li><li>Phải đi qua con trỏ hoặc tham chiếu. Cất thẳng vào <code>vector&lt;NhanVien></code> thì phần riêng của lớp con bị cắt mất.</li></ul><h2>Khi nào đừng kế thừa</h2><p>Chỉ kế thừa khi câu "A <b>là một</b> B" đúng. Nhân viên bán hàng là một nhân viên: đúng. Xe hơi là một động cơ: sai, xe hơi <b>có</b> động cơ. Trường hợp "có" thì để đối tượng kia làm thuộc tính.</p>
+--- t0 ask
+Viết lớp <code>Hinh</code> có <code>dien_tich()</code> trả về 0, hai lớp con <code>Vuong(canh)</code> và <code>Tron(r)</code> tính đúng diện tích (lấy pi là 3.14), và hàm <code>tong_dien_tich(ds)</code> nhận vector con trỏ, không chứa lệnh if nào.
+--- t0 start
+class Hinh {
+public:
+    virtual double dien_tich() const { return 0; }
+};
+
+class Vuong : public Hinh {
+    double canh;
+
+public:
+
+};
+
+double tong_dien_tich(vector<Hinh*> ds) {
+}
+--- t0 answer
+class Hinh {
+public:
+    virtual double dien_tich() const { return 0; }
+};
+
+class Vuong : public Hinh {
+    double canh;
+
+public:
+    Vuong(double canh) : canh(canh) {}
+    double dien_tich() const override { return canh * canh; }
+};
+
+class Tron : public Hinh {
+    double r;
+
+public:
+    Tron(double r) : r(r) {}
+    double dien_tich() const override { return 3.14 * r * r; }
+};
+
+double tong_dien_tich(vector<Hinh*> ds) {
+    double tong = 0;
+    for (Hinh* h : ds) tong += h->dien_tich();
+    return tong;
+}
+--- t0 hint
+Mỗi lớp con có hàm tạo riêng và viết lại dien_tich kèm chữ override. Hàm tổng chỉ cần gọi h->dien_tich() cho từng hình.
+--- t0 tests
+Vuong(3).dien_tich() => 9
+Tron(2).dien_tich() => 12.56
+tong_dien_tich({new Vuong(2), new Tron(1), new Hinh()}) => 7.14
+is_base_of_v<Hinh, Tron> => true
+
+=== huong-doi-tuong/thiet-ke-lop
+--- 1
+class KhuyenMai {
+public:
+    virtual double ap_dung(double tien) const = 0;   // = 0: lớp con bắt buộc phải viết
+};
+
+class GiamPhanTram : public KhuyenMai {
+    double phan_tram;
+public:
+    GiamPhanTram(double p) : phan_tram(p) {}
+    double ap_dung(double tien) const override { return tien * (100 - phan_tram) / 100; }
+};
+
+class GiamTien : public KhuyenMai {
+    double so_tien;
+public:
+    GiamTien(double t) : so_tien(t) {}
+    double ap_dung(double tien) const override { return max(0.0, tien - so_tien); }
+};
+
+class DonHang {
+    double tien;
+    KhuyenMai* khuyen_mai;
+public:
+    DonHang(double tien, KhuyenMai* km = nullptr) : tien(tien), khuyen_mai(km) {}
+    double phai_tra() const { return khuyen_mai ? khuyen_mai->ap_dung(tien) : tien; }
+};
+@main
+GiamPhanTram giam20(20);
+GiamTien bot30(30);
+vector<KhuyenMai*> cac_kieu = {nullptr, &giam20, &bot30};
+for (KhuyenMai* km : cac_kieu) {
+    cout << DonHang(100, km).phai_tra() << "\n";
+}
+--- t0 start
+class ThuVien {
+    map<string, string> sach;   // tên sách -> người đang mượn, "" là còn trên kệ
+
+public:
+
+};
+--- t0 answer
+class ThuVien {
+    map<string, string> sach;
+
+public:
+    void them_sach(string ten) {
+        sach.insert({ten, ""});
+    }
+
+    bool muon(string ten, string nguoi) {
+        if (!sach.count(ten) || sach[ten] != "") return false;
+        sach[ten] = nguoi;
+        return true;
+    }
+
+    void tra(string ten) {
+        if (sach.count(ten)) sach[ten] = "";
+    }
+
+    vector<string> dang_muon(string nguoi) const {
+        vector<string> kq;
+        for (auto& [ten, ai] : sach) {
+            if (ai == nguoi) kq.push_back(ten);
+        }
+        return kq;
+    }
+};
+--- t0 hint
+Một map là đủ: khóa là tên sách, giá trị là người mượn hoặc chuỗi rỗng. Mượn được khi sach.count(ten) và giá trị đang rỗng. map tự xếp khóa theo bảng chữ cái.
+
+=== giai-thuat/do-phuc-tap
+--- 1
+int mot_vong(int n) {
+    int buoc = 0;
+    for (int i = 0; i < n; i++) buoc++;
+    return buoc;
+}
+
+int hai_vong(int n) {
+    int buoc = 0;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) buoc++;
+    }
+    return buoc;
+}
+
+int chia_doi(int n) {
+    int buoc = 0;
+    while (n > 1) {
+        n /= 2;
+        buoc++;
+    }
+    return buoc;
+}
+@main
+for (int n : {100, 200, 400}) {
+    cout << n << " " << mot_vong(n) << " " << hai_vong(n) << " " << chia_doi(n) << "\n";
+}
+--- 3
+<h2>Vòng lặp ẩn</h2><p><code>find(v.begin(), v.end(), x)</code> trông như một bước nhưng máy phải dò từng phần tử, tức O(n). Đặt nó trong vòng lặp thành O(n²). Dùng <code>unordered_set</code> thì còn O(n), dùng <code>set</code> là O(n log n), đều nhanh hơn hẳn.</p>
+--- t0 start
+bool co_trung(vector<int> ds) {
+    for (int i = 0; i < (int)ds.size(); i++) {
+        for (int j = i + 1; j < (int)ds.size(); j++) {
+            if (ds[i] == ds[j]) return true;
+        }
+    }
+    return false;
+}
+--- t0 answer
+bool co_trung(vector<int> ds) {
+    unordered_set<int> khac_nhau(ds.begin(), ds.end());
+    return khac_nhau.size() != ds.size();
+}
+--- t0 hint
+unordered_set tự bỏ phần tử trùng. Tạo nó từ ds.begin() và ds.end(), nếu có trùng thì nó sẽ nhỏ hơn ds.
+--- t0 tests
+co_trung({1, 2, 3, 2}) => true
+co_trung({}) => false
+co_trung(day(400000)) => false
+--- t0 ask
+Hàm dưới đây đúng nhưng là O(n²), với vector 400.000 phần tử sẽ quá giờ. Viết lại để chạy O(n). Khi chấm, <code>day(n)</code> tạo vector 0, 1, 2, ..., n - 1.
+=== giai-thuat/tim-kiem
+--- 1
+int tim(vector<int> ds, int x) {
+    int trai = 0, phai = ds.size() - 1;
+    while (trai <= phai) {
+        int giua = (trai + phai) / 2;
+        cout << "Xét vị trí " << trai << " tới " << phai << ", giữa là " << ds[giua] << "\n";
+        if (ds[giua] == x) return giua;
+        if (ds[giua] < x) trai = giua + 1;
+        else phai = giua - 1;
+    }
+    return -1;
+}
+@main
+cout << tim({2, 5, 8, 12, 16, 23, 38, 56}, 23) << "\n";
+--- t0 ask
+Viết hàm <code>vi_tri_dau(ds, x)</code> trả về vị trí đầu tiên có giá trị lớn hơn hoặc bằng x trong vector tăng dần. Không có thì trả về <code>ds.size()</code>. Không dùng <code>lower_bound</code>.
+--- t0 start
+int vi_tri_dau(vector<int> ds, int x) {
+    int trai = 0, phai = ds.size();
+}
+--- t0 answer
+int vi_tri_dau(vector<int> ds, int x) {
+    int trai = 0, phai = ds.size();
+    while (trai < phai) {
+        int giua = (trai + phai) / 2;
+        if (ds[giua] < x) trai = giua + 1;
+        else phai = giua;
+    }
+    return trai;
+}
+
+=== giai-thuat/sap-xep
+--- 1
+vector<int> chon_dan(vector<int> a) {
+    for (int i = 0; i < (int)a.size(); i++) {
+        int nho = i;
+        for (int j = i + 1; j < (int)a.size(); j++) {
+            if (a[j] < a[nho]) nho = j;
+        }
+        swap(a[i], a[nho]);
+        for (int x : a) cout << x << " ";
+        cout << "\n";
+    }
+    return a;
+}
+@main
+chon_dan({5, 2, 9, 1});
+--- 2
+<h2>Trộn: chia đôi, sắp từng nửa, ghép lại, O(n log n)</h2><p>Ghép hai danh sách đã sắp xếp chỉ cần một lượt: so hai phần tử đầu, lấy cái nhỏ hơn. Chia đôi thì có log n tầng, mỗi tầng ghép hết n phần tử.</p><h2>Dùng hàm có sẵn cho đúng</h2><p><code>sort(a.begin(), a.end())</code> sửa tại chỗ, tăng dần. Muốn so theo cách khác thì đưa thêm một hàm trả lời câu "x có phải đứng trước y không". Hàm đó phải trả <code>false</code> khi hai bên bằng nhau, viết nhầm <code>&lt;=</code> có thể làm sập chương trình.</p>
+--- 3
+vector<pair<string, int>> sv = {{"Lan", 8}, {"Huy", 9}, {"An", 8}};
+stable_sort(sv.begin(), sv.end(), [](auto& a, auto& b) {
+    return a.second > b.second;
+});
+for (auto& [ten, diem] : sv) cout << ten << " " << diem << ", ";
+cout << "\n";
+
+sort(sv.begin(), sv.end(), [](auto& a, auto& b) {
+    if (a.second != b.second) return a.second > b.second;
+    return a.first < b.first;
+});
+for (auto& [ten, diem] : sv) cout << ten << " " << diem << ", ";
+cout << "\n";
+--- 4
+<p>Dòng đầu: Lan vẫn đứng trước An vì cùng 8 điểm và giữ thứ tự cũ. Tính chất đó gọi là ổn định: <code>stable_sort</code> có, còn <code>sort</code> thì không hứa. Dòng sau: bằng điểm thì xếp theo tên.</p>
+--- t0 ask
+Viết hàm <code>tron(a, b)</code> ghép hai vector tăng dần thành một vector tăng dần. Không dùng <code>sort</code> hay <code>merge</code>.
+--- t0 start
+vector<int> tron(vector<int> a, vector<int> b) {
+    vector<int> kq;
+    size_t i = 0, j = 0;
+}
+--- t0 answer
+vector<int> tron(vector<int> a, vector<int> b) {
+    vector<int> kq;
+    size_t i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (a[i] <= b[j]) kq.push_back(a[i++]);
+        else kq.push_back(b[j++]);
+    }
+    while (i < a.size()) kq.push_back(a[i++]);
+    while (j < b.size()) kq.push_back(b[j++]);
+    return kq;
+}
+--- t1 start
+vector<int> tron(vector<int> a, vector<int> b) {
+}
+
+vector<int> sap_xep(vector<int> a) {
+}
+--- t1 answer
+vector<int> tron(vector<int> a, vector<int> b) {
+    vector<int> kq;
+    size_t i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (a[i] <= b[j]) kq.push_back(a[i++]);
+        else kq.push_back(b[j++]);
+    }
+    while (i < a.size()) kq.push_back(a[i++]);
+    while (j < b.size()) kq.push_back(b[j++]);
+    return kq;
+}
+
+vector<int> sap_xep(vector<int> a) {
+    if (a.size() <= 1) return a;
+    auto giua = a.begin() + a.size() / 2;
+    return tron(sap_xep({a.begin(), giua}), sap_xep({giua, a.end()}));
+}
+--- t1 hint
+Điều kiện dừng: vector có 0 hoặc 1 phần tử. Còn lại thì cắt đôi bằng vector<int>(a.begin(), giua) và vector<int>(giua, a.end()), sắp hai nửa bằng đệ quy rồi trộn.
+--- t1 tests
+sap_xep({5, 2, 9, 1, 5}) => [1, 2, 5, 5, 9]
+sap_xep({}) => []
+do auto lon = day(3000); reverse(lon.begin(), lon.end());
+sap_xep(lon) == day(3000) => true
+=== giai-thuat/ngan-xep
+--- 0
+<h2>Ngăn xếp (stack): vào sau ra trước</h2><p>Nút Hoàn tác, nút Quay lại của trình duyệt, và cả lời gọi hàm đều là ngăn xếp. C++ có sẵn <code>stack</code>: <code>push</code> để đặt lên, <code>top</code> để xem, <code>pop</code> để bỏ ra. <code>pop</code> không trả về giá trị, phải xem <code>top</code> trước.</p>
+--- 1
+stack<string> lich_su;
+for (string trang : {"trang chủ", "sản phẩm", "giỏ hàng"}) {
+    lich_su.push(trang);
+}
+cout << "Quay lại từ " << lich_su.top() << "\n";
+lich_su.pop();
+cout << "Đang ở " << lich_su.top() << "\n";
+--- 2
+<h2>Hàng đợi (queue): vào trước ra trước</h2><p>Dùng <code>queue</code>: <code>push</code> vào cuối, <code>front</code> xem người đầu, <code>pop</code> bỏ người đầu. Đừng xóa phần tử đầu của vector: mỗi lần như vậy phải dồn hết phần sau lên, tốn O(n).</p><p>Gọi <code>top</code>, <code>front</code> hay <code>pop</code> khi đang trống là lỗi nghiêm trọng, luôn kiểm tra <code>empty()</code> trước.</p>
+--- 3
+queue<string> hang;
+hang.push("Lan");
+hang.push("Huy");
+hang.push("An");
+cout << hang.front() << " được phục vụ\n";
+hang.pop();
+cout << "Còn " << hang.size() << " người, tới lượt " << hang.front() << "\n";
+--- t0 start
+bool ngoac_dung(string s) {
+    map<char, char> cap = {{')', '('}, {']', '['}, {'}', '{'}};
+    stack<char> chong;
+}
+--- t0 answer
+bool ngoac_dung(string s) {
+    map<char, char> cap = {{')', '('}, {']', '['}, {'}', '{'}};
+    stack<char> chong;
+    for (char c : s) {
+        if (c == '(' || c == '[' || c == '{') {
+            chong.push(c);
+        } else if (cap.count(c)) {
+            if (chong.empty() || chong.top() != cap[c]) return false;
+            chong.pop();
+        }
+    }
+    return chong.empty();
+}
+
+=== giai-thuat/lien-ket
+--- 1
+struct Nut {
+    int gia_tri;
+    Nut* sau;
+};
+@main
+Nut* dau = new Nut{1, new Nut{2, new Nut{3, nullptr}}};
+for (Nut* n = dau; n; n = n->sau) {
+    cout << n->gia_tri << " -> ";
+}
+cout << "hết\n";
+
+// chèn 9 vào sau nút đầu: chỉ đổi hai mũi tên
+dau->sau = new Nut{9, dau->sau};
+cout << dau->sau->gia_tri << " " << dau->sau->sau->gia_tri << "\n";
+--- 2
+<h2>So với vector</h2><ul><li>Lấy phần tử thứ k: vector O(1), liên kết O(k).</li><li>Chèn hoặc xóa khi đã đứng tại chỗ: vector O(n) vì phải dời, liên kết O(1).</li></ul><p>Ngoài đời vector gần như luôn thắng vì bộ nhớ liền nhau đọc rất nhanh. Danh sách liên kết quan trọng vì nó là nền cho cây, đồ thị, và dạy bạn làm việc với con trỏ.</p><h2>new thì phải delete</h2><p>Mỗi <code>new</code> xin một ô nhớ, và C++ không tự trả lại. Chương trình ngắn thì hệ điều hành dọn giúp khi kết thúc, chương trình chạy lâu thì cạn bộ nhớ. Code hiện đại dùng <code>unique_ptr</code> để việc trả lại tự động.</p><h2>Rùa và thỏ</h2><p>Hai con trỏ cùng xuất phát, một đi từng bước, một đi hai bước. Thỏ tới cuối thì rùa ở giữa. Nếu thỏ gặp lại rùa thì danh sách có vòng.</p>
+--- t0 start
+struct Nut {
+    int gia_tri;
+    Nut* sau;
+};
+
+Nut* dao_nguoc(Nut* dau) {
+    Nut* truoc = nullptr;
+}
+
+Nut* tao(vector<int> ds) {
+    Nut* dau = nullptr;
+    for (int i = ds.size() - 1; i >= 0; i--) dau = new Nut{ds[i], dau};
+    return dau;
+}
+
+vector<int> liet_ke(Nut* dau) {
+    vector<int> kq;
+    for (; dau; dau = dau->sau) kq.push_back(dau->gia_tri);
+    return kq;
+}
+--- t0 answer
+struct Nut {
+    int gia_tri;
+    Nut* sau;
+};
+
+Nut* dao_nguoc(Nut* dau) {
+    Nut* truoc = nullptr;
+    while (dau) {
+        Nut* ke = dau->sau;
+        dau->sau = truoc;
+        truoc = dau;
+        dau = ke;
+    }
+    return truoc;
+}
+
+Nut* tao(vector<int> ds) {
+    Nut* dau = nullptr;
+    for (int i = ds.size() - 1; i >= 0; i--) dau = new Nut{ds[i], dau};
+    return dau;
+}
+
+vector<int> liet_ke(Nut* dau) {
+    vector<int> kq;
+    for (; dau; dau = dau->sau) kq.push_back(dau->gia_tri);
+    return kq;
+}
+=== giai-thuat/cay
+--- 1
+struct Nut {
+    int gt;
+    Nut* trai = nullptr;
+    Nut* phai = nullptr;
+};
+
+Nut* them(Nut* goc, int gt) {
+    if (!goc) return new Nut{gt};
+    if (gt < goc->gt) goc->trai = them(goc->trai, gt);
+    else if (gt > goc->gt) goc->phai = them(goc->phai, gt);
+    return goc;
+}
+
+void ve(Nut* n, int muc = 0) {
+    if (!n) return;
+    ve(n->phai, muc + 1);
+    cout << string(muc * 4, ' ') << n->gt << "\n";
+    ve(n->trai, muc + 1);
+}
+@main
+Nut* goc = nullptr;
+for (int x : {50, 30, 70, 20, 40, 60, 80}) {
+    goc = them(goc, x);
+}
+ve(goc);
+--- t0 start
+struct Nut {
+    int gt;
+    Nut* trai = nullptr;
+    Nut* phai = nullptr;
+};
+
+Nut* them(Nut* n, int gt) {
+    if (!n) return new Nut{gt};
+    if (gt < n->gt) n->trai = them(n->trai, gt);
+    else n->phai = them(n->phai, gt);
+    return n;
+}
+
+Nut* dung(vector<int> ds) {
+    Nut* goc = nullptr;
+    for (int x : ds) goc = them(goc, x);
+    return goc;
+}
+
+int chieu_cao(Nut* n) {
+}
+
+vector<int> theo_thu_tu(Nut* n) {
+}
+--- t0 answer
+struct Nut {
+    int gt;
+    Nut* trai = nullptr;
+    Nut* phai = nullptr;
+};
+
+Nut* them(Nut* n, int gt) {
+    if (!n) return new Nut{gt};
+    if (gt < n->gt) n->trai = them(n->trai, gt);
+    else n->phai = them(n->phai, gt);
+    return n;
+}
+
+Nut* dung(vector<int> ds) {
+    Nut* goc = nullptr;
+    for (int x : ds) goc = them(goc, x);
+    return goc;
+}
+
+int chieu_cao(Nut* n) {
+    if (!n) return 0;
+    return 1 + max(chieu_cao(n->trai), chieu_cao(n->phai));
+}
+
+vector<int> theo_thu_tu(Nut* n) {
+    if (!n) return {};
+    vector<int> kq = theo_thu_tu(n->trai);
+    kq.push_back(n->gt);
+    for (int x : theo_thu_tu(n->phai)) kq.push_back(x);
+    return kq;
+}
+--- t0 hint
+Cả hai đều đệ quy với điều kiện dừng là n bằng nullptr. Chiều cao là 1 cộng chiều cao của nhánh cao hơn.
+
+=== giai-thuat/do-thi
+--- 1
+map<string, vector<string>> duong = {
+    {"Huế", {"Đà Nẵng", "Quảng Trị"}},
+    {"Đà Nẵng", {"Huế", "Hội An"}},
+    {"Quảng Trị", {"Huế", "Vinh"}},
+    {"Hội An", {"Đà Nẵng"}},
+    {"Vinh", {"Quảng Trị", "Hà Nội"}},
+    {"Hà Nội", {"Vinh"}},
+};
+map<string, int> xa = {{"Huế", 0}};
+queue<string> hang;
+hang.push("Huế");
+while (!hang.empty()) {
+    string noi = hang.front();
+    hang.pop();
+    cout << noi << ": " << xa[noi] << "\n";
+    for (const string& ke : duong[noi]) {
+        if (!xa.count(ke)) {
+            xa[ke] = xa[noi] + 1;
+            hang.push(ke);
+        }
+    }
+}
+--- 3
+<h2>Khi đường dài ngắn khác nhau</h2><p>BFS chỉ đếm số chặng. Có độ dài thì dùng Dijkstra: luôn mở rộng điểm đang gần nhất, lấy ra bằng hàng đợi ưu tiên (<code>priority_queue</code>). Google Maps dựa trên ý tưởng này cộng nhiều mẹo tăng tốc.</p>
+--- t0 start
+int so_buoc(vector<string> m) {
+    int h = m.size(), c = m[0].size();
+}
+--- t0 answer
+int so_buoc(vector<string> m) {
+    int h = m.size(), c = m[0].size();
+    vector<vector<int>> xa(h, vector<int>(c, -1));
+    queue<pair<int, int>> hang;
+    xa[0][0] = 0;
+    hang.push({0, 0});
+    int di[] = {1, -1, 0, 0}, dj[] = {0, 0, 1, -1};
+    while (!hang.empty()) {
+        auto [i, j] = hang.front();
+        hang.pop();
+        for (int k = 0; k < 4; k++) {
+            int x = i + di[k], y = j + dj[k];
+            if (x >= 0 && x < h && y >= 0 && y < c && m[x][y] == '.' && xa[x][y] < 0) {
+                xa[x][y] = xa[i][j] + 1;
+                hang.push({x, y});
+            }
+        }
+    }
+    return xa[h - 1][c - 1];
+}
+
+=== giai-thuat/quy-hoach-dong
+--- 1
+int so_cach(int n) {
+    vector<int> cach = {1, 1};
+    for (int i = 2; i <= n; i++) {
+        cach.push_back(cach[i - 1] + cach[i - 2]);
+    }
+    for (int c : cach) cout << c << " ";
+    cout << "\n";
+    return cach[n];
+}
+@main
+int kq = so_cach(10);
+cout << kq << "\n";
+--- t0 start
+int it_dong(vector<int> menh_gia, int tien) {
+    // f[t] là số đồng ít nhất để có đúng t
+    const int VO_CUC = 1e9;
+    vector<int> f(tien + 1, VO_CUC);
+    f[0] = 0;
+}
+--- t0 answer
+int it_dong(vector<int> menh_gia, int tien) {
+    const int VO_CUC = 1e9;
+    vector<int> f(tien + 1, VO_CUC);
+    f[0] = 0;
+    for (int t = 1; t <= tien; t++) {
+        for (int m : menh_gia) {
+            if (m <= t) f[t] = min(f[t], f[t - m] + 1);
+        }
+    }
+    return f[tien] >= VO_CUC ? -1 : f[tien];
+}

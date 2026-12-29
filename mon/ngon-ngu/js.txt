@@ -1,0 +1,1307 @@
+=== hello
+--- 0
+const ten = "bạn";
+for (let km = 1; km <= 3; km++) {
+    console.log("Km", km, "- chào", ten);
+}
+
+=== co-so/bien
+--- 0
+<h2>In ra màn hình</h2><p><code>console.log</code> in những gì nằm trong ngoặc. Chữ phải đặt trong dấu nháy, số thì không. Bấm Chạy, rồi sửa code và chạy lại.</p>
+--- 1
+console.log("Xin chào");
+console.log(3 + 4);
+console.log("Tổng là", 3 + 4);
+--- 2
+<h2>Biến là một cái tên gắn vào giá trị</h2><p>Khai báo bằng <code>let</code> nếu sau này còn đổi, bằng <code>const</code> nếu không đổi. Dấu <code>=</code> không có nghĩa là "bằng", mà là "gán": tính vế phải rồi gắn tên bên trái vào kết quả.</p>
+--- 3
+let gia = 25000;
+const soLy = 3;
+const tong = gia * soLy;
+console.log("Tổng tiền:", tong);
+
+gia = 30000;
+console.log("Tổng vẫn là:", tong);
+--- 4
+<p>Đổi <code>gia</code> ở dòng 6 không làm <code>tong</code> đổi theo, vì phép nhân đã tính xong ở dòng 3. Máy không nhớ công thức, chỉ nhớ kết quả.</p><h2>Các phép tính</h2><ul><li><code>+</code> <code>-</code> <code>*</code> và <code>/</code> (<code>17 / 5</code> là 3.4)</li><li><code>Math.floor(17 / 5)</code> chia rồi bỏ phần lẻ: 3</li><li><code>%</code> chia lấy dư: <code>17 % 5</code> là 2</li><li><code>**</code> lũy thừa: <code>2 ** 10</code> là 1024</li></ul><p>Đừng dùng <code>var</code> như code cũ trên mạng. <code>let</code> và <code>const</code> thay nó hoàn toàn.</p>
+--- t0 start
+const dai = 12, rong = 5;
+--- t0 answer
+const dai = 12, rong = 5;
+console.log(dai * rong);
+console.log((dai + rong) * 2);
+--- t1 start
+const phut = 200;
+--- t1 answer
+const phut = 200;
+console.log(Math.floor(phut / 60), phut % 60);
+--- t1 hint
+Số giờ là Math.floor(phut / 60), số phút còn lại là phần dư. console.log tự chèn dấu cách giữa hai giá trị.
+
+=== co-so/nhap
+--- 0
+<h2>prompt luôn trả về chuỗi</h2><p>Trong trang web, <code>prompt</code> hiện một ô hỏi. Ở đây nó đọc từ ô "Dữ liệu nhập" bên dưới, mỗi dòng là một lần gõ. Chạy thử và xem kết quả lạ ở dòng đầu.</p>
+--- 1
+const a = prompt("Số thứ nhất: ");
+const b = prompt("Số thứ hai: ");
+console.log(a + b);
+console.log(Number(a) + Number(b));
+--- 2
+<p>Cộng hai chuỗi là nối chúng lại, nên "3" + "4" ra "34". Muốn cộng thì đổi sang số trước bằng <code>Number</code>.</p><h2>Các kiểu hay gặp</h2><ul><li><code>number</code>: mọi loại số, cả 42 và 3.5</li><li><code>string</code>: chuỗi, như "Huế"</li><li><code>boolean</code>: <code>true</code> hoặc <code>false</code></li><li><code>undefined</code>: chưa có giá trị</li></ul><p>Đổi kiểu: <code>Number("3.5")</code>, <code>String(42)</code>. Đổi không được thì ra <code>NaN</code>, nghĩa là "không phải số", chứ không báo lỗi.</p><h2>Chèn giá trị vào câu</h2><p>Dùng dấu huyền <code>`</code> thay cho dấu nháy, rồi ghi <code>${tên biến}</code>. <code>toFixed(2)</code> làm tròn hai chữ số thập phân.</p>
+--- 3
+const ten = "Lan";
+const diem = 25 / 3;
+console.log(`${ten} được ${diem.toFixed(2)} điểm`);
+--- t0 start
+const a = prompt();
+const b = prompt();
+--- t0 answer
+const a = Number(prompt());
+const b = Number(prompt());
+console.log(a * b);
+--- t0 hint
+Bọc prompt() trong Number() để có số.
+--- t1 start
+const can = Number(prompt());
+--- t1 answer
+const can = Number(prompt());
+const cao = Number(prompt());
+console.log((can / cao ** 2).toFixed(1));
+--- t1 hint
+Bình phương viết là cao ** 2. Tính xong đặt cả phép tính trong ngoặc rồi gọi .toFixed(1).
+=== co-so/re-nhanh
+--- 0
+<h2>if, else if, else</h2><p>Máy xét điều kiện từ trên xuống và chỉ chạy nhánh đầu tiên đúng. Các lệnh trong cặp <code>{ }</code> là các lệnh thuộc nhánh đó.</p>
+--- 1
+const diem = Number(prompt("Điểm: "));
+if (diem >= 8) {
+    console.log("Giỏi");
+} else if (diem >= 6.5) {
+    console.log("Khá");
+} else if (diem >= 5) {
+    console.log("Trung bình");
+} else {
+    console.log("Học lại");
+}
+--- 2
+<p>Vì đã qua nhánh thứ nhất nên tới <code>diem >= 6.5</code> ta biết chắc điểm nhỏ hơn 8, không cần viết lại. Đảo thứ tự các nhánh thì chương trình sai: thử đưa <code>>= 5</code> lên đầu xem.</p><h2>So sánh và kết hợp</h2><ul><li><code>===</code> bằng nhau, <code>!==</code> khác nhau. Dùng ba dấu: bản hai dấu <code>==</code> tự đổi kiểu, nên <code>"5" == 5</code> lại ra đúng.</li><li><code>&&</code>: cả hai cùng đúng. <code>||</code>: ít nhất một cái đúng. <code>!</code>: đảo lại.</li></ul>
+--- 3
+const tuoi = 20, coVe = false;
+console.log(tuoi >= 18 && coVe);
+console.log(tuoi >= 18 || coVe);
+console.log(!coVe);
+--- t0 start
+const n = Number(prompt());
+--- t0 answer
+const n = Number(prompt());
+if (n % 2 === 0) {
+    console.log("chan");
+} else {
+    console.log("le");
+}
+--- t1 start
+const nam = Number(prompt());
+--- t1 answer
+const nam = Number(prompt());
+if (nam % 400 === 0 || (nam % 4 === 0 && nam % 100 !== 0)) {
+    console.log("nhuan");
+} else {
+    console.log("khong");
+}
+--- t1 hint
+Có hai trường hợp nhuận, nối bằng ||: chia hết 400, hoặc (chia hết 4 và không chia hết 100).
+=== co-so/vong-for
+--- 0
+<h2>Ba phần trong ngoặc</h2><p><code>for (let i = 0; i < 5; i++)</code> đọc là: bắt đầu từ 0, còn nhỏ hơn 5 thì chạy tiếp, mỗi lượt tăng 1. Nó cho 0, 1, 2, 3, 4. Đếm lùi từng 2 thì viết <code>for (let i = 10; i > 0; i -= 2)</code>.</p>
+--- 1
+for (let i = 1; i <= 3; i++) {
+    console.log("Lần", i);
+}
+console.log("Xong");
+--- 3
+let tong = 0;
+for (let i = 1; i <= 5; i++) {
+    tong += i;
+    console.log("i =", i, "tong =", tong);
+}
+console.log("Kết quả:", tong);
+--- 4
+<p>Đặt <code>let tong = 0</code> vào trong vòng lặp là lỗi kinh điển: mỗi vòng nó lại về 0, và ra khỏi vòng lặp thì biến đó không còn. Thử chuyển dòng đó vào trong để xem.</p>
+--- t0 start
+const n = Number(prompt());
+--- t0 answer
+const n = Number(prompt());
+let tong = 0;
+for (let i = 2; i <= n; i += 2) {
+    tong += i;
+}
+console.log(tong);
+--- t0 hint
+Bắt đầu từ 2 và mỗi lượt cộng 2 (i += 2) là đi qua đúng các số chẵn. Nhớ dùng <= để lấy cả n.
+--- t1 start
+const n = Number(prompt());
+--- t1 answer
+const n = Number(prompt());
+for (let i = 1; i <= n; i++) {
+    console.log("*".repeat(i));
+}
+--- t1 hint
+"*".repeat(3) cho "***".
+=== co-so/vong-while
+--- 1
+let tien = 100, nam = 0;
+while (tien < 200) {
+    tien *= 1.07;
+    nam++;
+}
+console.log("Lãi 7% mỗi năm thì gấp đôi sau", nam, "năm");
+--- 2
+<p>Trong thân vòng lặp phải có gì đó làm điều kiện thay đổi. Quên thì vòng lặp chạy mãi. Trang này tự dừng chương trình sau 6 giây, còn ngoài đời thì cả thẻ trình duyệt bị treo.</p><h2>break và continue</h2><p><code>break</code> thoát hẳn khỏi vòng lặp. <code>continue</code> bỏ phần còn lại của lượt này và sang lượt sau.</p>
+--- 3
+while (true) {
+    const dong = prompt("Nhập số, gõ het để dừng: ");
+    if (dong === "het") break;
+    console.log("Bình phương:", Number(dong) ** 2);
+}
+--- t0 start
+let n = Number(prompt());
+let tong = 0;
+--- t0 answer
+let n = Number(prompt());
+let tong = 0;
+while (n > 0) {
+    tong += n % 10;
+    n = Math.floor(n / 10);
+}
+console.log(tong);
+--- t0 hint
+n % 10 là chữ số cuối, Math.floor(n / 10) là phần còn lại sau khi bỏ chữ số cuối.
+--- t1 start
+let so = Number(prompt());
+--- t1 answer
+let so = Number(prompt());
+let lon = so;
+while (so !== 0) {
+    if (so > lon) lon = so;
+    so = Number(prompt());
+}
+console.log(lon);
+
+=== co-so/danh-sach
+--- 0
+<h2>Vị trí bắt đầu từ 0</h2><p>Trong JavaScript danh sách gọi là mảng (array). Mảng n phần tử có vị trí từ 0 đến n - 1. <code>at(-1)</code> lấy phần tử cuối.</p>
+--- 1
+const diem = [7, 9, 4];
+console.log(diem[0], diem.at(-1), diem.length);
+diem.push(10);
+diem[2] = 5;
+console.log(diem);
+console.log(diem.slice(1, 3));
+--- 2
+<p><code>slice(1, 3)</code> lấy từ vị trí 1 tới trước vị trí 3. Khai báo <code>const</code> vẫn thêm phần tử được, vì <code>const</code> chỉ cấm gán tên đó sang mảng khác.</p><h2>Đi qua danh sách</h2><p>Cần giá trị thì dùng <code>for...of</code>. Cần cả vị trí thì dùng vòng for đếm.</p>
+--- 3
+const mon = ["Toán", "Lý", "Hóa"];
+for (const m of mon) {
+    console.log(m);
+}
+for (let i = 0; i < mon.length; i++) {
+    console.log(i, mon[i]);
+}
+--- 4
+<h2>Hai tên, một danh sách</h2><p>Gán <code>b = a</code> không chép mảng, cả hai tên cùng trỏ vào một chỗ. Muốn có bản riêng thì <code>b = [...a]</code>.</p>
+--- 5
+const a = [1, 2];
+const b = a;
+b.push(3);
+console.log(a);
+--- t0 start
+const so = prompt().split(" ").map(Number);
+--- t0 answer
+const so = prompt().split(" ").map(Number);
+let tong = 0;
+for (const x of so) {
+    tong += x;
+}
+console.log((tong / so.length).toFixed(2));
+--- t0 hint
+Cộng dồn rồi chia cho so.length, xong gọi toFixed(2). Dòng có sẵn đã tách và đổi sang số giúp bạn.
+--- t1 start
+const so = prompt().split(" ");
+const ketQua = [];
+--- t1 answer
+const so = prompt().split(" ");
+const ketQua = [];
+for (const x of so) {
+    if (!ketQua.includes(x)) ketQua.push(x);
+}
+console.log(ketQua.join(" "));
+--- t1 hint
+Kiểm tra !ketQua.includes(x) trước khi thêm. In bằng ketQua.join(" ").
+=== co-so/chuoi
+--- 0
+<h2>Chuỗi giống danh sách ký tự</h2><p>Lấy từng ký tự và cắt đoạn như mảng. Khác ở chỗ chuỗi không sửa được tại chỗ, mọi thao tác đều tạo chuỗi mới.</p>
+--- 1
+const s = "Học lập trình";
+console.log(s.length, s[0], s.at(-1));
+console.log(s.slice(4, 7));
+console.log([...s].reverse().join(""));
+for (const kyTu of "abc") {
+    console.log(kyTu);
+}
+--- 2
+<h2>Những phương thức dùng hằng ngày</h2><ul><li><code>trim()</code> bỏ khoảng trắng hai đầu, <code>toLowerCase()</code> đổi ra chữ thường</li><li><code>split(",")</code> cắt thành mảng, <code>join(",")</code> ghép lại</li><li><code>replaceAll("a", "b")</code> thay thế, <code>s.includes("an")</code> kiểm tra có chứa không</li></ul>
+--- 3
+const dong = "  Lan, Huy ,Minh ";
+const ten = [];
+for (const phan of dong.split(",")) {
+    ten.push(phan.trim());
+}
+console.log(ten);
+console.log(ten.join(" - "));
+--- t0 start
+const s = prompt();
+--- t0 answer
+const s = prompt().toLowerCase().replaceAll(" ", "");
+console.log(s === [...s].reverse().join("") ? "co" : "khong");
+--- t0 hint
+Làm sạch trước bằng toLowerCase() và replaceAll(" ", ""), rồi so với bản đảo ngược [...s].reverse().join("").
+--- t1 start
+const ten = prompt();
+--- t1 answer
+const ten = prompt();
+const tu = ten.trim().split(/\s+/);
+console.log(tu.map(t => t[0].toUpperCase() + t.slice(1).toLowerCase()).join(" "));
+--- t1 hint
+ten.trim().split(/\s+/) tách theo một hoặc nhiều khoảng trắng. Mỗi từ là chữ đầu viết hoa cộng phần còn lại viết thường.
+=== co-so/ham
+--- 0
+<h2>function và return</h2>
+--- 1
+function tienDien(soKwh) {
+    if (soKwh <= 100) {
+        return soKwh * 2000;
+    }
+    return 100 * 2000 + (soKwh - 100) * 2500;
+}
+
+console.log(tienDien(80));
+console.log(tienDien(150));
+--- 2
+<p>Gặp <code>return</code> là hàm dừng ngay và trả kết quả về nơi gọi. Vì vậy sau <code>if</code> có <code>return</code> thì không cần <code>else</code>.</p><h2>return khác console.log</h2><p><code>console.log</code> cho người xem, <code>return</code> cho chương trình dùng tiếp. Hàm chỉ in mà không return thì trả về <code>undefined</code>.</p>
+--- 3
+function congIn(a, b) {
+    console.log(a + b);
+}
+
+function cong(a, b) {
+    return a + b;
+}
+
+const x = congIn(2, 3);
+const y = cong(2, 3);
+console.log("x là", x, "còn y là", y);
+--- 4
+<h2>Biến trong hàm sống trong hàm</h2><p>Biến tạo trong hàm biến mất khi hàm kết thúc và không đụng tới biến cùng tên bên ngoài. Hàm cần gì thì nhận qua tham số.</p><p>Bạn sẽ gặp cả cách viết ngắn: <code>const cong = (a, b) => a + b</code>. Nó cũng là hàm.</p><p>Từ bài này trở đi, đề sẽ yêu cầu viết hàm. Bạn không cần gọi <code>prompt</code> hay <code>console.log</code>, trang sẽ tự gọi hàm của bạn với nhiều giá trị để chấm.</p>
+--- t0 start
+function laNguyenTo(n) {
+}
+--- t0 answer
+function laNguyenTo(n) {
+    if (n < 2) return false;
+    for (let i = 2; i * i <= n; i++) {
+        if (n % i === 0) return false;
+    }
+    return true;
+}
+--- t0 hint
+Số nhỏ hơn 2 không phải nguyên tố. Thử chia cho các số từ 2 khi i * i <= n, gặp số chia hết thì return false ngay. Hết vòng lặp mới return true.
+--- t1 start
+function demNguyenAm(s) {
+}
+--- t1 answer
+function demNguyenAm(s) {
+    let dem = 0;
+    for (const c of s.toLowerCase()) {
+        if ("aeiou".includes(c)) dem++;
+    }
+    return dem;
+}
+--- t1 hint
+Kiểm tra một ký tự có phải nguyên âm: "aeiou".includes(c).
+=== ky-thuat/chia-nho
+--- 1
+function trungBinh(diem) {
+    return diem.reduce((tong, x) => tong + x, 0) / diem.length;
+}
+
+function xepLoai(tb) {
+    if (tb >= 8) return "Giỏi";
+    if (tb >= 6.5) return "Khá";
+    return "Trung bình";
+}
+
+function inBang(lop) {
+    for (const [ten, diem] of lop) {
+        const tb = trungBinh(diem);
+        console.log(`${ten.padEnd(6)}${tb.toFixed(1).padStart(5)}  ${xepLoai(tb)}`);
+    }
+}
+
+inBang([["Lan", [9, 8, 9]], ["Huy", [6, 7, 7]], ["Minh", [5, 6, 4]]]);
+--- t0 start
+function coSo(s) {
+}
+
+function coHoa(s) {
+}
+
+function matKhauManh(s) {
+}
+--- t0 answer
+function coSo(s) {
+    return /[0-9]/.test(s);
+}
+
+function coHoa(s) {
+    return /[A-Z]/.test(s);
+}
+
+function matKhauManh(s) {
+    return s.length >= 8 && coSo(s) && coHoa(s);
+}
+--- t0 hint
+Lặp qua từng ký tự: c >= "0" && c <= "9" là chữ số, c >= "A" && c <= "Z" là chữ hoa, gặp là return true. Biết biểu thức chính quy thì /[0-9]/.test(s) gọn hơn.
+
+=== ky-thuat/tu-dien
+--- lead
+Mảng tìm theo vị trí. Nhưng ngoài đời ta tìm theo tên, theo mã, theo số điện thoại. Object làm việc đó, và làm rất nhanh.
+--- 1
+const gia = { "tra sua": 35000, "ca phe": 25000 };
+gia["nuoc cam"] = 30000;
+console.log(gia["ca phe"]);
+console.log(gia["sinh to"] ?? 0);
+for (const [mon, tien] of Object.entries(gia)) {
+    console.log(mon, tien);
+}
+--- 2
+<p><code>gia["sinh to"]</code> cho <code>undefined</code> vì không có khóa đó, còn <code>?? 0</code> đặt giá trị thay thế. Khóa của object luôn là chuỗi. Cần khóa kiểu khác, hoặc khóa do người lạ gõ vào, thì dùng <code>Map</code>.</p><h2>Khuôn đếm</h2><p>Đếm số lần xuất hiện là bài gặp đi gặp lại. Nhớ khuôn này:</p>
+--- 3
+const dem = {};
+for (const c of "banana") {
+    dem[c] = (dem[c] ?? 0) + 1;
+}
+console.log(dem);
+--- 4
+<h2>Set: chỉ quan tâm có hay không</h2><p>Set không có phần tử trùng và <code>has</code> trả lời gần như tức thì dù có triệu phần tử. Với mảng, <code>includes</code> phải dò từng cái.</p>
+--- 5
+const lopA = new Set(["Lan", "Huy", "Minh"]);
+const lopB = new Set(["Huy", "An"]);
+console.log([...lopA].filter(ten => lopB.has(ten)));   // có ở cả hai
+console.log(new Set([...lopA, ...lopB]).size);         // gộp lại
+console.log(lopB.has("Lan"));
+--- t0 start
+function demTu(cau) {
+}
+--- t0 answer
+function demTu(cau) {
+    const dem = {};
+    for (const tu of cau.toLowerCase().split(" ")) {
+        if (tu) dem[tu] = (dem[tu] ?? 0) + 1;
+    }
+    return dem;
+}
+--- t0 hint
+Dùng khuôn đếm ở trên, lặp trên cau.toLowerCase().split(" "). Chuỗi rỗng tách ra vẫn được một phần tử rỗng, nhớ bỏ qua nó.
+--- t1 start
+function haiSo(ds, dich) {
+    const daGap = new Set();
+}
+--- t1 answer
+function haiSo(ds, dich) {
+    const daGap = new Set();
+    for (const x of ds) {
+        if (daGap.has(dich - x)) return true;
+        daGap.add(x);
+    }
+    return false;
+}
+=== ky-thuat/mang-hai-chieu
+--- 0
+<h2>Hàng trước, cột sau</h2><p><code>a[i][j]</code> là hàng i, cột j. <code>a.length</code> là số hàng, <code>a[0].length</code> là số cột.</p>
+--- 1
+const a = [
+    [1, 2, 3],
+    [4, 5, 6],
+];
+console.log(a[1][2]);
+for (const hang of a) {
+    let tong = 0;
+    for (const x of hang) tong += x;
+    console.log(tong, hang);
+}
+for (let j = 0; j < a[0].length; j++) {
+    let tong = 0;
+    for (let i = 0; i < a.length; i++) tong += a[i][j];
+    console.log("Cột", j, "tổng", tong);
+}
+--- 2
+<h2>Bẫy khi tạo bảng trống</h2><p><code>Array(2).fill(Array(3).fill(0))</code> đặt cùng một hàng vào hai chỗ. Sửa hàng này thì hàng kia đổi theo. Phải tạo từng hàng riêng bằng <code>Array.from</code>.</p>
+--- 3
+const sai = Array(2).fill(Array(3).fill(0));
+sai[0][0] = 9;
+console.log(sai);
+
+const dung = Array.from({ length: 2 }, () => Array(3).fill(0));
+dung[0][0] = 9;
+console.log(dung);
+--- t0 start
+function chuyenVi(a) {
+}
+--- t0 answer
+function chuyenVi(a) {
+    const kq = [];
+    for (let j = 0; j < a[0].length; j++) {
+        const hang = [];
+        for (let i = 0; i < a.length; i++) hang.push(a[i][j]);
+        kq.push(hang);
+    }
+    return kq;
+}
+--- t0 hint
+Kết quả có a[0].length hàng. Hàng thứ j của nó gồm a[0][j], a[1][j], a[2][j]...
+--- t1 start
+function demMin(b, h, c) {
+}
+--- t1 answer
+function demMin(b, h, c) {
+    let dem = 0;
+    for (let i = h - 1; i <= h + 1; i++) {
+        for (let j = c - 1; j <= c + 1; j++) {
+            const giua = i === h && j === c;
+            if (!giua && i >= 0 && i < b.length && j >= 0 && j < b[0].length) {
+                dem += b[i][j];
+            }
+        }
+    }
+    return dem;
+}
+--- t1 hint
+Lặp i từ h - 1 tới h + 1 và j từ c - 1 tới c + 1. Bỏ ô chính giữa và ô nằm ngoài bảng. b[-1] là undefined, lấy tiếp [j] sẽ báo lỗi, nên phải kiểm tra i trước.
+
+=== ky-thuat/de-quy
+--- 1
+function giaiThua(n, muc = 0) {
+    console.log("  ".repeat(muc) + `giaiThua(${n})`);
+    if (n === 0) return 1;
+    const ketQua = n * giaiThua(n - 1, muc + 1);
+    console.log("  ".repeat(muc) + `-> ${ketQua}`);
+    return ketQua;
+}
+
+giaiThua(4);
+--- 2
+<p>Các lời gọi xếp chồng lên nhau: lời gọi ngoài phải đợi lời gọi trong xong. Trình duyệt cho chồng khoảng mười nghìn lớp, quá thì báo <code>Maximum call stack size exceeded</code>.</p>
+--- 4
+let goi = 0;
+function fib(n) {
+    goi++;
+    return n < 2 ? n : fib(n - 1) + fib(n - 2);
+}
+console.log(fib(20), "sau", goi, "lần gọi");
+
+const nho = {};
+function fib2(n) {
+    if (n < 2) return n;
+    nho[n] ??= fib2(n - 1) + fib2(n - 2);
+    return nho[n];
+}
+console.log(fib2(20), "chỉ tính", Object.keys(nho).length, "lần");
+--- t0 start
+function demNguoc(n) {
+}
+--- t0 answer
+function demNguoc(n) {
+    if (n === 0) return [0];
+    return [n, ...demNguoc(n - 1)];
+}
+--- t0 hint
+Khi n là 0 thì trả về [0]. Còn lại là [n, ...kết quả của n - 1].
+--- t1 start
+function tongLong(ds) {
+    let tong = 0;
+    for (const x of ds) {
+    }
+    return tong;
+}
+--- t1 answer
+function tongLong(ds) {
+    let tong = 0;
+    for (const x of ds) {
+        tong += Array.isArray(x) ? tongLong(x) : x;
+    }
+    return tong;
+}
+--- t1 hint
+Array.isArray(x) cho biết x có phải mảng không. Nếu phải thì gọi lại chính tongLong(x).
+=== ky-thuat/ngoai-le
+--- 0
+<h2>try và catch</h2>
+--- 1
+function docCaiDat(s) {
+    try {
+        return JSON.parse(s);
+    } catch (e) {
+        return null;
+    }
+}
+
+console.log(docCaiDat('{"am_luong": 5}'));
+console.log(docCaiDat("hỏng rồi"));
+--- 2
+<p>Không phải chuyện sai nào cũng thành lỗi. <code>Number("hai mươi")</code> lặng lẽ cho <code>NaN</code>, nên với số thì phải tự kiểm tra bằng <code>Number.isInteger</code>. Và đừng viết <code>catch (e) {}</code> trống: nó nuốt luôn cả lỗi gõ sai tên biến, bạn sẽ mất cả buổi tìm.</p><h2>Tự báo lỗi bằng throw</h2><p>Hàm nhận dữ liệu vô lý thì báo ngay tại chỗ. Trả về một con số sai rồi để chỗ khác hỏng thì khó tìm hơn nhiều.</p>
+--- 3
+function chiaTien(tong, soNguoi) {
+    if (soNguoi <= 0) {
+        throw new Error("số người phải lớn hơn 0");
+    }
+    return tong / soNguoi;
+}
+
+try {
+    console.log(chiaTien(300000, 0));
+} catch (e) {
+    console.log("Không chia được:", e.message);
+}
+--- t0 start
+function tongHopLe(ds) {
+}
+--- t0 answer
+function tongHopLe(ds) {
+    let tong = 0;
+    for (const s of ds) {
+        const n = Number(s);
+        if (s !== "" && Number.isInteger(n)) tong += n;
+    }
+    return tong;
+}
+--- t0 hint
+Number(s) không báo lỗi mà cho NaN, và Number.isInteger(NaN) là false. Riêng Number("") lại ra 0, nên kiểm tra cả chuỗi rỗng.
+--- t1 ask
+Viết hàm <code>rutTien(soDu, soTien)</code> trả về số dư mới. Báo lỗi bằng <code>throw new Error(...)</code> nếu số tiền không lớn hơn 0 hoặc vượt quá số dư.
+--- t1 start
+function rutTien(soDu, soTien) {
+}
+--- t1 answer
+function rutTien(soDu, soTien) {
+    if (soTien <= 0) throw new Error("số tiền phải lớn hơn 0");
+    if (soTien > soDu) throw new Error("không đủ số dư");
+    return soDu - soTien;
+}
+--- t1 hint
+Kiểm tra hai điều kiện sai trước bằng if và throw new Error("..."), rồi mới return.
+=== ky-thuat/go-loi
+--- 0
+<h2>Đọc dòng đầu của thông báo lỗi</h2><p>Dòng đầu cho biết loại lỗi và lý do. Các dòng dưới chỉ đường đi, tới dòng code nào thì hỏng. Chạy thử đoạn này:</p>
+--- 1
+function dauTien(ds) {
+    return ds[0].toUpperCase();
+}
+
+console.log(dauTien(["lan", "huy"]));
+console.log(dauTien([]));
+--- 2
+<p>Lỗi hiện ở dòng 2, nhưng dòng 2 không sai. Nguyên nhân là mảng rỗng ở dòng 6: <code>ds[0]</code> là <code>undefined</code>. Nơi phát lỗi và nơi gây lỗi thường khác nhau.</p>
+--- 4
+function lonNhat(ds) {
+    let lon = ds[0];
+    for (const x of ds) {
+        if (x > lon) lon = x;
+    }
+    return lon;
+}
+
+function phaiBang(co, can) {
+    if (co !== can) throw new Error(`cần ${can}, có ${co}`);
+}
+
+phaiBang(lonNhat([3, 9, 4]), 9);
+phaiBang(lonNhat([-5, -2]), -2);
+phaiBang(lonNhat([7]), 7);
+console.log("Mọi phép thử đều đạt");
+--- t0 start
+function tim(ds, x) {
+    for (let i = 0; i < ds.length; i++) {
+        if (ds[i] === x) {
+            return i;
+        } else {
+            return -1;
+        }
+    }
+}
+--- t0 answer
+function tim(ds, x) {
+    for (let i = 0; i < ds.length; i++) {
+        if (ds[i] === x) return i;
+    }
+    return -1;
+}
+--- t1 start
+function boAm(ds) {
+    for (let i = 0; i < ds.length; i++) {
+        if (ds[i] < 0) {
+            ds.splice(i, 1);   // xóa phần tử ở vị trí i
+        }
+    }
+    return ds;
+}
+--- t1 answer
+function boAm(ds) {
+    return ds.filter(x => x >= 0);
+}
+--- t1 hint
+Xóa phần tử trong lúc đang lặp làm các phần tử sau dồn lên và bị bỏ qua. Hãy tạo mảng mới chứa các số không âm, bằng vòng lặp và push hoặc bằng filter.
+
+=== huong-doi-tuong/lop
+--- 1
+class SinhVien {
+    constructor(ten, diem) {
+        this.ten = ten;
+        this.diem = diem;
+    }
+
+    dau() {
+        return this.diem >= 5;
+    }
+}
+
+const a = new SinhVien("Lan", 8);
+const b = new SinhVien("Huy", 4);
+console.log(a.ten, a.dau());
+console.log(b.ten, b.dau());
+--- 2
+<ul><li><code>constructor</code> chạy khi tạo đối tượng bằng <code>new</code>, dùng để đặt giá trị ban đầu.</li><li><code>this</code> là chính đối tượng đang được gọi. Trong <code>a.dau()</code> thì <code>this</code> là <code>a</code>.</li><li><code>this.ten</code> là thuộc tính, sống cùng đối tượng. Biến <code>ten</code> không có <code>this</code> thì mất khi hàm kết thúc.</li></ul><h2>Đổi đối tượng thành chuỗi</h2><p><code>console.log</code> đã in sẵn các thuộc tính. Thêm <code>toString</code> thì khi ghép vào chuỗi sẽ ra nội dung dễ đọc thay vì <code>[object Object]</code>.</p>
+--- 3
+class Diem {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    toString() {
+        return `(${this.x}, ${this.y})`;
+    }
+}
+
+const d = new Diem(1, 2);
+console.log(d);
+console.log(`Điểm nằm ở ${d}`);
+--- t0 start
+class HinhChuNhat {
+    constructor(dai, rong) {
+    }
+}
+--- t0 answer
+class HinhChuNhat {
+    constructor(dai, rong) {
+        this.dai = dai;
+        this.rong = rong;
+    }
+
+    dienTich() {
+        return this.dai * this.rong;
+    }
+
+    laVuong() {
+        return this.dai === this.rong;
+    }
+}
+--- t0 hint
+Lưu vào this.dai, this.rong trong constructor. Các phương thức dùng lại hai giá trị đó.
+=== huong-doi-tuong/dong-goi
+--- 1
+class TaiKhoan {
+    #soDu = 0;   // dấu # : bên ngoài không đụng tới được
+
+    nap(tien) {
+        if (tien <= 0) throw new Error("số tiền phải lớn hơn 0");
+        this.#soDu += tien;
+    }
+
+    get soDu() {
+        return this.#soDu;
+    }
+}
+
+const tk = new TaiKhoan();
+tk.nap(500);
+console.log(tk.soDu);
+try {
+    tk.nap(-100);
+} catch (e) {
+    console.log("Từ chối:", e.message);
+}
+--- 3
+<h2>Dấu # cấm thật sự</h2><p>Viết <code>tk.#soDu</code> ở ngoài lớp thì code không chạy luôn. <code>get soDu()</code> cho phép đọc <code>tk.soDu</code> như thuộc tính nhưng không gán vào được. Code cũ hay dùng tên như <code>_soDu</code>: đó chỉ là lời nhắc, máy không cấm.</p>
+--- t0 ask
+Viết lớp <code>GioHang</code> có <code>them(ten, gia, soLuong)</code> và <code>tong()</code>. Thêm trùng tên thì cộng dồn số lượng. Báo lỗi bằng <code>throw new Error(...)</code> nếu số lượng nhỏ hơn 1.
+--- t0 start
+class GioHang {
+    #mon = {};   // tên -> { gia, soLuong }
+}
+--- t0 answer
+class GioHang {
+    #mon = {};
+
+    them(ten, gia, soLuong) {
+        if (soLuong < 1) throw new Error("số lượng phải từ 1");
+        const cu = this.#mon[ten]?.soLuong ?? 0;
+        this.#mon[ten] = { gia, soLuong: cu + soLuong };
+    }
+
+    tong() {
+        let tong = 0;
+        for (const { gia, soLuong } of Object.values(this.#mon)) tong += gia * soLuong;
+        return tong;
+    }
+}
+--- t0 hint
+Lưu mỗi món thành { gia, soLuong } với khóa là tên. Lấy số lượng cũ bằng this.#mon[ten]?.soLuong ?? 0.
+
+=== huong-doi-tuong/ke-thua
+--- 1
+class NhanVien {
+    constructor(ten, luongCb) {
+        this.ten = ten;
+        this.luongCb = luongCb;
+    }
+
+    luong() {
+        return this.luongCb;
+    }
+}
+
+class BanHang extends NhanVien {
+    constructor(ten, luongCb, doanhSo) {
+        super(ten, luongCb);
+        this.doanhSo = doanhSo;
+    }
+
+    luong() {
+        return super.luong() + this.doanhSo * 0.05;
+    }
+}
+
+for (const nv of [new NhanVien("Lan", 10), new BanHang("Huy", 8, 100)]) {
+    console.log(nv.ten, nv.luong());
+}
+--- t0 start
+class Hinh {
+    dienTich() {
+        return 0;
+    }
+}
+
+class Vuong extends Hinh {
+}
+--- t0 answer
+class Hinh {
+    dienTich() {
+        return 0;
+    }
+}
+
+class Vuong extends Hinh {
+    constructor(canh) {
+        super();
+        this.canh = canh;
+    }
+
+    dienTich() {
+        return this.canh ** 2;
+    }
+}
+
+class Tron extends Hinh {
+    constructor(r) {
+        super();
+        this.r = r;
+    }
+
+    dienTich() {
+        return 3.14 * this.r ** 2;
+    }
+}
+
+function tongDienTich(ds) {
+    let tong = 0;
+    for (const h of ds) tong += h.dienTich();
+    return tong;
+}
+--- t0 hint
+Mỗi lớp con có constructor riêng, gọi super() trước rồi mới dùng this, và viết lại dienTich. Hàm tổng chỉ cần gọi h.dienTich() cho từng hình.
+
+=== huong-doi-tuong/thiet-ke-lop
+--- 1
+class GiamPhanTram {
+    constructor(phanTram) { this.phanTram = phanTram; }
+    apDung(tien) { return tien * (100 - this.phanTram) / 100; }
+}
+
+class GiamTien {
+    constructor(soTien) { this.soTien = soTien; }
+    apDung(tien) { return Math.max(0, tien - this.soTien); }
+}
+
+class DonHang {
+    constructor(tien, khuyenMai = null) {
+        this.tien = tien;
+        this.khuyenMai = khuyenMai;
+    }
+    phaiTra() {
+        return this.khuyenMai ? this.khuyenMai.apDung(this.tien) : this.tien;
+    }
+}
+
+for (const km of [null, new GiamPhanTram(20), new GiamTien(30)]) {
+    console.log(new DonHang(100, km).phaiTra());
+}
+--- t0 start
+class ThuVien {
+    #sach = {};   // tên sách -> người đang mượn, null là còn trên kệ
+}
+--- t0 answer
+class ThuVien {
+    #sach = {};
+
+    themSach(ten) {
+        this.#sach[ten] ??= null;
+    }
+
+    muon(ten, nguoi) {
+        if (!(ten in this.#sach) || this.#sach[ten] !== null) return false;
+        this.#sach[ten] = nguoi;
+        return true;
+    }
+
+    tra(ten) {
+        if (ten in this.#sach) this.#sach[ten] = null;
+    }
+
+    dangMuon(nguoi) {
+        return Object.keys(this.#sach).filter(ten => this.#sach[ten] === nguoi).sort();
+    }
+}
+--- t0 hint
+Một object là đủ: khóa là tên sách, giá trị là người mượn hoặc null. Mượn được khi có khóa (ten in this.#sach) và giá trị đang là null.
+
+=== giai-thuat/do-phuc-tap
+--- 1
+function motVong(n) {
+    let buoc = 0;
+    for (let i = 0; i < n; i++) buoc++;
+    return buoc;
+}
+
+function haiVong(n) {
+    let buoc = 0;
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) buoc++;
+    }
+    return buoc;
+}
+
+function chiaDoi(n) {
+    let buoc = 0;
+    while (n > 1) {
+        n = Math.floor(n / 2);
+        buoc++;
+    }
+    return buoc;
+}
+
+for (const n of [100, 200, 400]) {
+    console.log(n, motVong(n), haiVong(n), chiaDoi(n));
+}
+--- 3
+<h2>Vòng lặp ẩn</h2><p><code>mang.includes(x)</code> trông như một bước nhưng máy phải dò từng phần tử, tức O(n). Đặt nó trong vòng lặp thành O(n²). Đổi mảng sang <code>Set</code> rồi dùng <code>has</code> thì còn O(n).</p>
+--- t0 start
+function coTrung(ds) {
+    for (let i = 0; i < ds.length; i++) {
+        for (let j = i + 1; j < ds.length; j++) {
+            if (ds[i] === ds[j]) return true;
+        }
+    }
+    return false;
+}
+--- t0 answer
+function coTrung(ds) {
+    return new Set(ds).size !== ds.length;
+}
+--- t0 hint
+Set tự bỏ phần tử trùng. Nếu có trùng thì new Set(ds).size sẽ nhỏ hơn ds.length.
+--- t0 tests
+coTrung([1, 2, 3, 2]) => true
+coTrung([]) => false
+coTrung([...Array(400000).keys()]) => false
+=== giai-thuat/tim-kiem
+--- 1
+function tim(ds, x) {
+    let trai = 0, phai = ds.length - 1;
+    while (trai <= phai) {
+        const giua = Math.floor((trai + phai) / 2);
+        console.log("Xét đoạn", ds.slice(trai, phai + 1), "giữa là", ds[giua]);
+        if (ds[giua] === x) return giua;
+        if (ds[giua] < x) trai = giua + 1;
+        else phai = giua - 1;
+    }
+    return -1;
+}
+
+console.log(tim([2, 5, 8, 12, 16, 23, 38, 56], 23));
+--- t0 ask
+Viết hàm <code>viTriDau(ds, x)</code> trả về vị trí đầu tiên có giá trị lớn hơn hoặc bằng x trong mảng tăng dần. Không có thì trả về <code>ds.length</code>.
+--- t0 start
+function viTriDau(ds, x) {
+    let trai = 0, phai = ds.length;
+}
+--- t0 answer
+function viTriDau(ds, x) {
+    let trai = 0, phai = ds.length;
+    while (trai < phai) {
+        const giua = Math.floor((trai + phai) / 2);
+        if (ds[giua] < x) trai = giua + 1;
+        else phai = giua;
+    }
+    return trai;
+}
+
+=== giai-thuat/sap-xep
+--- 1
+function chonDan(a) {
+    a = [...a];
+    for (let i = 0; i < a.length; i++) {
+        let nho = i;
+        for (let j = i + 1; j < a.length; j++) {
+            if (a[j] < a[nho]) nho = j;
+        }
+        [a[i], a[nho]] = [a[nho], a[i]];
+        console.log(a);
+    }
+    return a;
+}
+
+chonDan([5, 2, 9, 1]);
+--- 2
+<h2>Trộn: chia đôi, sắp từng nửa, ghép lại, O(n log n)</h2><p>Ghép hai mảng đã sắp xếp chỉ cần một lượt: so hai phần tử đầu, lấy cái nhỏ hơn. Chia đôi thì có log n tầng, mỗi tầng ghép hết n phần tử.</p><h2>Dùng hàm có sẵn cho đúng</h2><p><code>a.sort()</code> sửa tại chỗ, và có một cái bẫy nổi tiếng: không đưa hàm so sánh thì nó so theo <b>chữ</b>, nên 10 đứng trước 9. Sắp số phải viết <code>a.sort((x, y) => x - y)</code>. Muốn giữ mảng cũ thì sắp trên bản chép <code>[...a]</code>.</p>
+--- 3
+console.log([10, 9, 1].sort());
+console.log([10, 9, 1].sort((x, y) => x - y));
+
+const sv = [["Lan", 8], ["Huy", 9], ["An", 8]];
+console.log([...sv].sort((a, b) => b[1] - a[1]));
+console.log([...sv].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])));
+--- 4
+<p>Dòng thứ ba: Lan vẫn đứng trước An vì cùng 8 điểm và giữ thứ tự cũ. Tính chất đó gọi là ổn định. Dòng cuối: bằng điểm thì xếp theo tên.</p>
+--- t0 ask
+Viết hàm <code>tron(a, b)</code> ghép hai mảng tăng dần thành một mảng tăng dần. Không dùng <code>sort</code>.
+--- t0 start
+function tron(a, b) {
+    const kq = [];
+    let i = 0, j = 0;
+}
+--- t0 answer
+function tron(a, b) {
+    const kq = [];
+    let i = 0, j = 0;
+    while (i < a.length && j < b.length) {
+        if (a[i] <= b[j]) kq.push(a[i++]);
+        else kq.push(b[j++]);
+    }
+    return [...kq, ...a.slice(i), ...b.slice(j)];
+}
+--- t1 start
+function tron(a, b) {
+}
+
+function sapXep(a) {
+}
+--- t1 answer
+function tron(a, b) {
+    const kq = [];
+    let i = 0, j = 0;
+    while (i < a.length && j < b.length) {
+        if (a[i] <= b[j]) kq.push(a[i++]);
+        else kq.push(b[j++]);
+    }
+    return [...kq, ...a.slice(i), ...b.slice(j)];
+}
+
+function sapXep(a) {
+    if (a.length <= 1) return a;
+    const giua = Math.floor(a.length / 2);
+    return tron(sapXep(a.slice(0, giua)), sapXep(a.slice(giua)));
+}
+--- t1 tests
+sapXep([5, 2, 9, 1, 5]) => [1, 2, 5, 5, 9]
+sapXep([]) => []
+sapXep([...Array(3000).keys()].reverse()).join() === [...Array(3000).keys()].join() => true
+=== giai-thuat/ngan-xep
+--- 0
+<h2>Ngăn xếp (stack): vào sau ra trước</h2><p>Nút Hoàn tác, nút Quay lại của trình duyệt, và cả lời gọi hàm đều là ngăn xếp. Trong JavaScript, mảng thường là đủ: <code>push</code> để đặt lên, <code>pop</code> để lấy ra.</p>
+--- 1
+const lichSu = [];
+for (const trang of ["trang chủ", "sản phẩm", "giỏ hàng"]) {
+    lichSu.push(trang);
+}
+console.log("Quay lại từ", lichSu.pop());
+console.log("Đang ở", lichSu.at(-1));
+--- 2
+<h2>Hàng đợi (queue): vào trước ra trước</h2><p><code>push</code> để vào hàng, <code>shift</code> để lấy người đầu. JavaScript không có sẵn hàng đợi riêng. <code>shift</code> phải dồn phần sau lên, nên với hàng rất dài thì giữ một biến chỉ vị trí đầu thay vì xóa thật.</p>
+--- 3
+const hang = ["Lan", "Huy"];
+hang.push("An");
+console.log(hang.shift(), "được phục vụ");
+console.log(hang);
+--- t0 start
+function ngoacDung(s) {
+    const cap = { ")": "(", "]": "[", "}": "{" };
+    const chong = [];
+}
+--- t0 answer
+function ngoacDung(s) {
+    const cap = { ")": "(", "]": "[", "}": "{" };
+    const chong = [];
+    for (const c of s) {
+        if ("([{".includes(c)) chong.push(c);
+        else if (c in cap && chong.pop() !== cap[c]) return false;
+    }
+    return chong.length === 0;
+}
+
+=== giai-thuat/lien-ket
+--- 1
+class Nut {
+    constructor(giaTri, sau = null) {
+        this.giaTri = giaTri;
+        this.sau = sau;
+    }
+}
+
+const dau = new Nut(1, new Nut(2, new Nut(3)));
+let dong = "";
+for (let n = dau; n; n = n.sau) {
+    dong += n.giaTri + " -> ";
+}
+console.log(dong + "hết");
+
+// chèn 9 vào sau nút đầu: chỉ đổi hai mũi tên
+dau.sau = new Nut(9, dau.sau);
+console.log(dau.sau.giaTri, dau.sau.sau.giaTri);
+--- t0 start
+class Nut {
+    constructor(giaTri, sau = null) {
+        this.giaTri = giaTri;
+        this.sau = sau;
+    }
+}
+
+function daoNguoc(dau) {
+    let truoc = null;
+}
+
+function tao(ds) {
+    let dau = null;
+    for (const x of [...ds].reverse()) dau = new Nut(x, dau);
+    return dau;
+}
+
+function lietKe(dau) {
+    const kq = [];
+    for (; dau; dau = dau.sau) kq.push(dau.giaTri);
+    return kq;
+}
+--- t0 answer
+class Nut {
+    constructor(giaTri, sau = null) {
+        this.giaTri = giaTri;
+        this.sau = sau;
+    }
+}
+
+function daoNguoc(dau) {
+    let truoc = null;
+    while (dau) {
+        const ke = dau.sau;
+        dau.sau = truoc;
+        truoc = dau;
+        dau = ke;
+    }
+    return truoc;
+}
+
+function tao(ds) {
+    let dau = null;
+    for (const x of [...ds].reverse()) dau = new Nut(x, dau);
+    return dau;
+}
+
+function lietKe(dau) {
+    const kq = [];
+    for (; dau; dau = dau.sau) kq.push(dau.giaTri);
+    return kq;
+}
+
+=== giai-thuat/cay
+--- 1
+class Nut {
+    constructor(gt) {
+        this.gt = gt;
+        this.trai = this.phai = null;
+    }
+}
+
+function them(goc, gt) {
+    if (!goc) return new Nut(gt);
+    if (gt < goc.gt) goc.trai = them(goc.trai, gt);
+    else if (gt > goc.gt) goc.phai = them(goc.phai, gt);
+    return goc;
+}
+
+function ve(n, muc = 0) {
+    if (!n) return;
+    ve(n.phai, muc + 1);
+    console.log("    ".repeat(muc) + n.gt);
+    ve(n.trai, muc + 1);
+}
+
+let goc = null;
+for (const x of [50, 30, 70, 20, 40, 60, 80]) {
+    goc = them(goc, x);
+}
+ve(goc);
+--- t0 start
+class Nut {
+    constructor(gt) {
+        this.gt = gt;
+        this.trai = this.phai = null;
+    }
+}
+
+function dung(ds) {
+    const them = (n, gt) => {
+        if (!n) return new Nut(gt);
+        if (gt < n.gt) n.trai = them(n.trai, gt);
+        else n.phai = them(n.phai, gt);
+        return n;
+    };
+    return ds.reduce(them, null);
+}
+
+function chieuCao(n) {
+}
+
+function theoThuTu(n) {
+}
+--- t0 answer
+class Nut {
+    constructor(gt) {
+        this.gt = gt;
+        this.trai = this.phai = null;
+    }
+}
+
+function dung(ds) {
+    const them = (n, gt) => {
+        if (!n) return new Nut(gt);
+        if (gt < n.gt) n.trai = them(n.trai, gt);
+        else n.phai = them(n.phai, gt);
+        return n;
+    };
+    return ds.reduce(them, null);
+}
+
+function chieuCao(n) {
+    if (!n) return 0;
+    return 1 + Math.max(chieuCao(n.trai), chieuCao(n.phai));
+}
+
+function theoThuTu(n) {
+    if (!n) return [];
+    return [...theoThuTu(n.trai), n.gt, ...theoThuTu(n.phai)];
+}
+--- t0 hint
+Cả hai đều đệ quy với điều kiện dừng là n bằng null. Chiều cao là 1 cộng chiều cao của nhánh cao hơn.
+
+=== giai-thuat/do-thi
+--- 1
+const duong = {
+    "Huế": ["Đà Nẵng", "Quảng Trị"],
+    "Đà Nẵng": ["Huế", "Hội An"],
+    "Quảng Trị": ["Huế", "Vinh"],
+    "Hội An": ["Đà Nẵng"],
+    "Vinh": ["Quảng Trị", "Hà Nội"],
+    "Hà Nội": ["Vinh"],
+};
+const xa = { "Huế": 0 };
+const hang = ["Huế"];
+for (let dau = 0; dau < hang.length; dau++) {
+    const noi = hang[dau];
+    for (const ke of duong[noi]) {
+        if (!(ke in xa)) {
+            xa[ke] = xa[noi] + 1;
+            hang.push(ke);
+        }
+    }
+}
+console.log(xa);
+--- 3
+<h2>Khi đường dài ngắn khác nhau</h2><p>BFS chỉ đếm số chặng. Có độ dài thì dùng Dijkstra: luôn mở rộng điểm đang gần nhất, lấy ra bằng hàng đợi ưu tiên. JavaScript không có sẵn hàng đợi ưu tiên, phải tự viết hoặc dùng thư viện. Google Maps dựa trên ý tưởng này cộng nhiều mẹo tăng tốc.</p>
+--- t0 start
+function soBuoc(m) {
+    const h = m.length, c = m[0].length;
+}
+--- t0 answer
+function soBuoc(m) {
+    const h = m.length, c = m[0].length;
+    const xa = Array.from({ length: h }, () => Array(c).fill(-1));
+    xa[0][0] = 0;
+    const hang = [[0, 0]];
+    for (let dau = 0; dau < hang.length; dau++) {
+        const [i, j] = hang[dau];
+        for (const [x, y] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+            if (x >= 0 && x < h && y >= 0 && y < c && m[x][y] === "." && xa[x][y] < 0) {
+                xa[x][y] = xa[i][j] + 1;
+                hang.push([x, y]);
+            }
+        }
+    }
+    return xa[h - 1][c - 1];
+}
+
+=== giai-thuat/quy-hoach-dong
+--- 1
+function soCach(n) {
+    const cach = [1, 1];
+    for (let i = 2; i <= n; i++) {
+        cach.push(cach[i - 1] + cach[i - 2]);
+    }
+    console.log(cach);
+    return cach[n];
+}
+
+console.log(soCach(10));
+--- t0 start
+function itDong(menhGia, tien) {
+    // f[t] là số đồng ít nhất để có đúng t
+    const f = [0, ...Array(tien).fill(Infinity)];
+}
+--- t0 answer
+function itDong(menhGia, tien) {
+    const f = [0, ...Array(tien).fill(Infinity)];
+    for (let t = 1; t <= tien; t++) {
+        for (const m of menhGia) {
+            if (m <= t) f[t] = Math.min(f[t], f[t - m] + 1);
+        }
+    }
+    return f[tien] === Infinity ? -1 : f[tien];
+}

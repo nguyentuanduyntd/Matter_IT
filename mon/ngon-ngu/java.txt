@@ -1,0 +1,1475 @@
+=== hello
+--- 0
+String ten = "bạn";
+for (int km = 1; km <= 3; km++) {
+    System.out.println("Km " + km + " - chào " + ten);
+}
+
+=== co-so/bien
+--- 0
+<h2>In ra màn hình</h2><p><code>System.out.println</code> in những gì nằm trong ngoặc rồi xuống dòng. Chữ phải đặt trong dấu nháy kép, số thì không. Mỗi lệnh kết thúc bằng dấu chấm phẩy. Bấm Chạy, rồi sửa code và chạy lại.</p><p>Phần <code>class Main</code> và <code>public static void main</code> là khung, chương trình Java nào cũng có: máy bắt đầu chạy từ <code>main</code>. Tạm chấp nhận nó, tới môn Hướng đối tượng bạn sẽ hiểu từng chữ.</p>
+--- 1
+System.out.println("Xin chào");
+System.out.println(3 + 4);
+System.out.println("Tổng là " + (3 + 4));
+--- 2
+<h2>Biến là một ô nhớ có tên và có kiểu</h2><p>Java bắt khai báo kiểu trước: <code>int</code> là số nguyên. Dấu <code>=</code> không có nghĩa là "bằng", mà là "gán": tính vế phải rồi cất vào biến bên trái.</p>
+--- 3
+int gia = 25000;
+int soLy = 3;
+int tong = gia * soLy;
+System.out.println("Tổng tiền: " + tong);
+
+gia = 30000;
+System.out.println("Tổng vẫn là: " + tong);
+--- 4
+<p>Đổi <code>gia</code> thành 30000 không làm <code>tong</code> đổi theo, vì phép nhân đã tính xong từ trước. Máy không nhớ công thức, chỉ nhớ kết quả.</p><h2>Các phép tính</h2><ul><li><code>+</code> <code>-</code> <code>*</code> như bình thường</li><li><code>/</code> giữa hai số nguyên thì bỏ phần lẻ: <code>17 / 5</code> là 3. Muốn ra 3.4 thì viết <code>17.0 / 5</code></li><li><code>%</code> chia lấy dư: <code>17 % 5</code> là 2</li><li><code>Math.pow(2, 10)</code> là lũy thừa, kết quả là số thực</li></ul>
+--- t0 start
+int dai = 12, rong = 5;
+--- t0 answer
+int dai = 12, rong = 5;
+System.out.println(dai * rong);
+System.out.println((dai + rong) * 2);
+--- t1 start
+int phut = 200;
+--- t1 answer
+int phut = 200;
+System.out.println(phut / 60 + " " + phut % 60);
+--- t1 hint
+Hai số nguyên chia nhau là đã bỏ phần lẻ, nên số giờ là phut / 60. Nối hai số bằng + " " + ở giữa. Dùng nháy kép, vì ' ' là một ký tự và sẽ bị cộng như số.
+
+=== co-so/nhap
+--- 0
+<h2>Scanner đọc dữ liệu nhập</h2><p>Ô "Dữ liệu nhập" bên dưới thay cho việc gõ phím. <code>next()</code> đọc một từ và luôn cho ra chuỗi. Chạy thử và xem kết quả lạ ở dòng đầu.</p>
+--- 1
+Scanner nhap = new Scanner(System.in);
+String a = nhap.next();
+String b = nhap.next();
+System.out.println(a + b);
+System.out.println(Integer.parseInt(a) + Integer.parseInt(b));
+--- 2
+<p>Cộng hai chuỗi là nối chúng lại, nên "3" + "4" ra "34". Muốn tính toán thì đổi sang số bằng <code>Integer.parseInt</code>, hoặc đọc thẳng ra số bằng <code>nextInt()</code>, <code>nextDouble()</code>.</p><h2>Các kiểu hay gặp</h2><ul><li><code>int</code>: số nguyên tới khoảng 2 tỉ, lớn hơn thì dùng <code>long</code></li><li><code>double</code>: số thập phân, như 3.5</li><li><code>String</code>: chuỗi, như "Huế". <code>char</code> là một ký tự, đặt trong nháy đơn</li><li><code>boolean</code>: <code>true</code> hoặc <code>false</code></li></ul><h2>In theo mẫu</h2><p><code>printf</code> thay từng chỗ bắt đầu bằng <code>%</code> bằng một giá trị: <code>%s</code> là chuỗi, <code>%d</code> là số nguyên, <code>%.2f</code> là số thực hai chữ số thập phân, <code>%n</code> là xuống dòng.</p>
+--- 3
+String ten = "Lan";
+double diem = 25 / 3.0;
+System.out.printf("%s được %.2f điểm%n", ten, diem);
+--- t0 start
+Scanner nhap = new Scanner(System.in);
+int a = nhap.nextInt();
+--- t0 answer
+Scanner nhap = new Scanner(System.in);
+int a = nhap.nextInt();
+int b = nhap.nextInt();
+System.out.println(a * b);
+--- t0 hint
+Gọi nhap.nextInt() lần nữa để có số thứ hai. Chỉ in đúng kết quả, đừng in thêm lời nhắc như "Nhập số:".
+--- t1 start
+Scanner nhap = new Scanner(System.in);
+double can = nhap.nextDouble();
+--- t1 answer
+Scanner nhap = new Scanner(System.in);
+double can = nhap.nextDouble();
+double cao = nhap.nextDouble();
+System.out.printf("%.1f%n", can / (cao * cao));
+--- t1 hint
+Bình phương viết là cao * cao, nhớ đặt trong ngoặc. Làm tròn bằng printf với %.1f.
+=== co-so/re-nhanh
+--- 0
+<h2>if, else if, else</h2><p>Máy xét điều kiện từ trên xuống và chỉ chạy nhánh đầu tiên đúng. Các lệnh trong cặp <code>{ }</code> là các lệnh thuộc nhánh đó.</p>
+--- 1
+Scanner nhap = new Scanner(System.in);
+double diem = nhap.nextDouble();
+if (diem >= 8) {
+    System.out.println("Giỏi");
+} else if (diem >= 6.5) {
+    System.out.println("Khá");
+} else if (diem >= 5) {
+    System.out.println("Trung bình");
+} else {
+    System.out.println("Học lại");
+}
+--- 2
+<p>Vì đã qua nhánh thứ nhất nên tới <code>diem >= 6.5</code> ta biết chắc điểm nhỏ hơn 8, không cần viết lại. Đảo thứ tự các nhánh thì chương trình sai: thử đưa <code>>= 5</code> lên đầu xem.</p><h2>So sánh và kết hợp</h2><ul><li><code>==</code> bằng nhau, <code>!=</code> khác nhau, dùng cho số.</li><li>So hai chuỗi phải viết <code>a.equals(b)</code>. Dấu <code>==</code> hỏi "có phải cùng một đối tượng không", nên hai chuỗi giống hệt vẫn có thể ra <code>false</code>.</li><li><code>&&</code>: cả hai cùng đúng. <code>||</code>: ít nhất một cái đúng. <code>!</code>: đảo lại.</li></ul>
+--- 3
+int tuoi = 20;
+boolean coVe = false;
+System.out.println(tuoi >= 18 && coVe);
+System.out.println(tuoi >= 18 || coVe);
+System.out.println(!coVe);
+--- t0 start
+Scanner nhap = new Scanner(System.in);
+int n = nhap.nextInt();
+--- t0 answer
+Scanner nhap = new Scanner(System.in);
+int n = nhap.nextInt();
+if (n % 2 == 0) {
+    System.out.println("chan");
+} else {
+    System.out.println("le");
+}
+--- t1 start
+Scanner nhap = new Scanner(System.in);
+int nam = nhap.nextInt();
+--- t1 answer
+Scanner nhap = new Scanner(System.in);
+int nam = nhap.nextInt();
+if (nam % 400 == 0 || (nam % 4 == 0 && nam % 100 != 0)) {
+    System.out.println("nhuan");
+} else {
+    System.out.println("khong");
+}
+--- t1 hint
+Có hai trường hợp nhuận, nối bằng ||: chia hết 400, hoặc (chia hết 4 và không chia hết 100).
+=== co-so/vong-for
+--- 0
+<h2>Ba phần trong ngoặc</h2><p><code>for (int i = 0; i &lt; 5; i++)</code> đọc là: bắt đầu từ 0, còn nhỏ hơn 5 thì chạy tiếp, mỗi lượt tăng 1. Nó cho 0, 1, 2, 3, 4. Đếm lùi từng 2 thì viết <code>for (int i = 10; i > 0; i -= 2)</code>.</p>
+--- 1
+for (int i = 1; i <= 3; i++) {
+    System.out.println("Lần " + i);
+}
+System.out.println("Xong");
+--- 3
+int tong = 0;
+for (int i = 1; i <= 5; i++) {
+    tong += i;
+    System.out.println("i = " + i + " tong = " + tong);
+}
+System.out.println("Kết quả: " + tong);
+--- 4
+<p>Đặt <code>int tong = 0</code> vào trong vòng lặp là lỗi kinh điển: mỗi vòng nó lại về 0, và ra khỏi vòng lặp thì biến đó không còn. Thử chuyển dòng đó vào trong để xem.</p>
+--- t0 start
+Scanner nhap = new Scanner(System.in);
+int n = nhap.nextInt();
+--- t0 answer
+Scanner nhap = new Scanner(System.in);
+int n = nhap.nextInt();
+int tong = 0;
+for (int i = 2; i <= n; i += 2) {
+    tong += i;
+}
+System.out.println(tong);
+--- t0 hint
+Bắt đầu từ 2 và mỗi lượt cộng 2 (i += 2) là đi qua đúng các số chẵn. Nhớ dùng <= để lấy cả n.
+--- t1 start
+Scanner nhap = new Scanner(System.in);
+int n = nhap.nextInt();
+--- t1 answer
+Scanner nhap = new Scanner(System.in);
+int n = nhap.nextInt();
+for (int i = 1; i <= n; i++) {
+    System.out.println("*".repeat(i));
+}
+--- t1 hint
+"*".repeat(3) là "***". Hoặc dùng hai vòng lặp lồng nhau, vòng trong in từng dấu sao bằng System.out.print.
+=== co-so/vong-while
+--- 1
+double tien = 100;
+int nam = 0;
+while (tien < 200) {
+    tien *= 1.07;
+    nam++;
+}
+System.out.println("Lãi 7% mỗi năm thì gấp đôi sau " + nam + " năm");
+--- 2
+<p>Trong thân vòng lặp phải có gì đó làm điều kiện thay đổi. Quên thì vòng lặp chạy mãi. Ở đây máy biên dịch tự dừng sau 20 giây, còn trên máy bạn thì bấm Ctrl+C.</p><h2>break và continue</h2><p><code>break</code> thoát hẳn khỏi vòng lặp. <code>continue</code> bỏ phần còn lại của lượt này và sang lượt sau.</p>
+--- 3
+Scanner nhap = new Scanner(System.in);
+while (true) {
+    String dong = nhap.next();
+    if (dong.equals("het")) break;
+    int x = Integer.parseInt(dong);
+    System.out.println("Bình phương: " + x * x);
+}
+--- t0 start
+Scanner nhap = new Scanner(System.in);
+int n = nhap.nextInt();
+int tong = 0;
+--- t0 answer
+Scanner nhap = new Scanner(System.in);
+int n = nhap.nextInt();
+int tong = 0;
+while (n > 0) {
+    tong += n % 10;
+    n /= 10;
+}
+System.out.println(tong);
+--- t0 hint
+n % 10 là chữ số cuối, n / 10 là phần còn lại sau khi bỏ chữ số cuối.
+--- t1 start
+Scanner nhap = new Scanner(System.in);
+int so = nhap.nextInt();
+--- t1 answer
+Scanner nhap = new Scanner(System.in);
+int so = nhap.nextInt();
+int lon = so;
+while (so != 0) {
+    if (so > lon) lon = so;
+    so = nhap.nextInt();
+}
+System.out.println(lon);
+
+=== co-so/danh-sach
+--- 0
+<h2>Vị trí bắt đầu từ 0</h2><p>Danh sách co giãn được trong Java là <code>ArrayList</code>. Trong ngoặc nhọn là kiểu phần tử, viết <code>Integer</code> thay cho <code>int</code>. Danh sách n phần tử có vị trí từ 0 đến n - 1, đọc bằng <code>get</code>, sửa bằng <code>set</code>.</p>
+--- 1
+ArrayList<Integer> diem = new ArrayList<>(List.of(7, 9, 4));
+System.out.println(diem.get(0) + " " + diem.getLast() + " " + diem.size());
+diem.add(10);
+diem.set(2, 5);
+System.out.println(diem);
+--- 2
+<p><code>List.of(...)</code> một mình tạo ra danh sách không sửa được, nên phải bọc trong <code>new ArrayList&lt;>()</code>. Java còn có mảng <code>int[]</code>: số phần tử cố định, viết <code>a[0]</code> và <code>a.length</code>.</p><h2>Đi qua danh sách</h2><p>Cần giá trị thì viết <code>for (String m : mon)</code>. Cần cả vị trí thì dùng vòng for đếm.</p>
+--- 3
+List<String> mon = List.of("Toán", "Lý", "Hóa");
+for (String m : mon) {
+    System.out.println(m);
+}
+for (int i = 0; i < mon.size(); i++) {
+    System.out.println(i + " " + mon.get(i));
+}
+--- 4
+<h2>Hai tên, một danh sách</h2><p>Gán <code>b = a</code> không chép danh sách, cả hai tên cùng trỏ vào một chỗ. Muốn có bản riêng thì <code>new ArrayList&lt;>(a)</code>.</p>
+--- 5
+ArrayList<Integer> a = new ArrayList<>(List.of(1, 2));
+ArrayList<Integer> b = a;
+b.add(3);
+System.out.println(a);
+--- t0 start
+Scanner nhap = new Scanner(System.in);
+ArrayList<Integer> so = new ArrayList<>();
+while (nhap.hasNextInt()) so.add(nhap.nextInt());
+--- t0 answer
+Scanner nhap = new Scanner(System.in);
+ArrayList<Integer> so = new ArrayList<>();
+while (nhap.hasNextInt()) so.add(nhap.nextInt());
+double tong = 0;
+for (int x : so) {
+    tong += x;
+}
+System.out.printf("%.2f%n", tong / so.size());
+--- t0 hint
+Cộng dồn rồi chia cho so.size(). Khai báo tong là double để phép chia giữ phần lẻ. Dòng có sẵn đã đọc hết các số giúp bạn.
+--- t1 start
+Scanner nhap = new Scanner(System.in);
+ArrayList<String> ketQua = new ArrayList<>();
+while (nhap.hasNext()) {
+    String x = nhap.next();
+}
+--- t1 answer
+Scanner nhap = new Scanner(System.in);
+ArrayList<String> ketQua = new ArrayList<>();
+while (nhap.hasNext()) {
+    String x = nhap.next();
+    if (!ketQua.contains(x)) ketQua.add(x);
+}
+System.out.println(String.join(" ", ketQua));
+--- t1 hint
+Kiểm tra !ketQua.contains(x) trước khi thêm. In bằng String.join(" ", ketQua).
+=== co-so/chuoi
+--- 0
+<h2>Chuỗi giống danh sách ký tự</h2><p>Lấy từng ký tự bằng <code>charAt</code>, cắt đoạn bằng <code>substring</code>. Chuỗi không sửa được tại chỗ, mọi thao tác đều tạo chuỗi mới.</p>
+--- 1
+String s = "Học lập trình";
+System.out.println(s.length() + " " + s.charAt(0) + " " + s.charAt(s.length() - 1));
+System.out.println(s.substring(4, 7));   // từ vị trí 4 tới trước vị trí 7
+System.out.println(new StringBuilder(s).reverse());
+for (char kyTu : "abc".toCharArray()) {
+    System.out.println(kyTu);
+}
+--- 2
+<h2>Những phương thức dùng hằng ngày</h2><ul><li><code>strip()</code> bỏ khoảng trắng hai đầu, <code>toLowerCase()</code> đổi ra chữ thường</li><li><code>split(",")</code> cắt thành mảng, <code>String.join(",", ds)</code> ghép lại</li><li><code>replace("a", "b")</code> thay thế, <code>s.contains("an")</code> kiểm tra có chứa không</li><li><code>a.equals(b)</code> so hai chuỗi, đừng dùng <code>==</code></li></ul>
+--- 3
+String dong = "  Lan, Huy ,Minh ";
+ArrayList<String> ten = new ArrayList<>();
+for (String phan : dong.split(",")) {
+    ten.add(phan.strip());
+}
+System.out.println(ten);
+System.out.println(String.join(" - ", ten));
+--- t0 start
+Scanner nhap = new Scanner(System.in);
+String s = nhap.nextLine();
+--- t0 answer
+Scanner nhap = new Scanner(System.in);
+String s = nhap.nextLine().toLowerCase().replace(" ", "");
+String nguoc = new StringBuilder(s).reverse().toString();
+System.out.println(s.equals(nguoc) ? "co" : "khong");
+--- t0 hint
+Làm sạch trước bằng toLowerCase() và replace(" ", ""). Đảo ngược bằng new StringBuilder(s).reverse().toString(), rồi so bằng equals.
+--- t1 start
+Scanner nhap = new Scanner(System.in);
+while (nhap.hasNext()) {
+    String tu = nhap.next();
+}
+--- t1 answer
+Scanner nhap = new Scanner(System.in);
+while (nhap.hasNext()) {
+    String tu = nhap.next();
+    System.out.print(tu.substring(0, 1).toUpperCase() + tu.substring(1).toLowerCase() + " ");
+}
+System.out.println();
+--- t1 hint
+next() tự bỏ mọi khoảng trắng thừa. Mỗi từ là tu.substring(0, 1) viết hoa cộng tu.substring(1) viết thường.
+=== co-so/ham
+--- 0
+<h2>Kiểu trả về, tên, tham số</h2><p>Hàm khai báo kiểu của kết quả ở đầu và kiểu của từng tham số. Trong Java hàm phải nằm trong một lớp, bên ngoài <code>main</code>. Chữ <code>static</code> cho phép gọi thẳng, tới môn Hướng đối tượng bạn sẽ hiểu vì sao.</p>
+--- 1
+static int tienDien(int soKwh) {
+    if (soKwh <= 100) {
+        return soKwh * 2000;
+    }
+    return 100 * 2000 + (soKwh - 100) * 2500;
+}
+@main
+System.out.println(tienDien(80));
+System.out.println(tienDien(150));
+--- 2
+<p>Gặp <code>return</code> là hàm dừng ngay và trả kết quả về nơi gọi. Vì vậy sau <code>if</code> có <code>return</code> thì không cần <code>else</code>.</p><h2>return khác println</h2><p><code>println</code> cho người xem, <code>return</code> cho chương trình dùng tiếp. Hàm chỉ in mà không trả về gì thì khai báo kiểu <code>void</code>.</p>
+--- 3
+static void congIn(int a, int b) {
+    System.out.println(a + b);
+}
+
+static int cong(int a, int b) {
+    return a + b;
+}
+@main
+congIn(2, 3);
+int y = cong(2, 3);
+System.out.println("y là " + y + ", dùng tiếp được: " + y * 10);
+--- 4
+<h2>Biến trong hàm sống trong hàm</h2><p>Biến tạo trong hàm biến mất khi hàm kết thúc. Hàm cần gì thì nhận qua tham số.</p><p>Từ bài này trở đi, đề sẽ yêu cầu viết hàm. Bạn không cần viết <code>main</code>, <code>Scanner</code> hay <code>println</code>, trang sẽ tự gọi hàm của bạn với nhiều giá trị để chấm.</p>
+--- t0 start
+static boolean laNguyenTo(int n) {
+}
+--- t0 answer
+static boolean laNguyenTo(int n) {
+    if (n < 2) return false;
+    for (int i = 2; i * i <= n; i++) {
+        if (n % i == 0) return false;
+    }
+    return true;
+}
+--- t0 hint
+Số nhỏ hơn 2 không phải nguyên tố. Thử chia cho các số từ 2 khi i * i <= n, gặp số chia hết thì return false ngay. Hết vòng lặp mới return true.
+--- t1 start
+static int demNguyenAm(String s) {
+}
+--- t1 answer
+static int demNguyenAm(String s) {
+    int dem = 0;
+    for (char c : s.toLowerCase().toCharArray()) {
+        if ("aeiou".indexOf(c) >= 0) dem++;
+    }
+    return dem;
+}
+--- t1 hint
+Kiểm tra một ký tự có phải nguyên âm: "aeiou".indexOf(c) >= 0. Không tìm thấy thì indexOf cho -1.
+=== ky-thuat/chia-nho
+--- 1
+static double trungBinh(int[] diem) {
+    double tong = 0;
+    for (int d : diem) tong += d;
+    return tong / diem.length;
+}
+
+static String xepLoai(double tb) {
+    if (tb >= 8) return "Giỏi";
+    if (tb >= 6.5) return "Khá";
+    return "Trung bình";
+}
+
+static void inDong(String ten, int... diem) {   // ba chấm: nhận bao nhiêu số cũng được
+    double tb = trungBinh(diem);
+    System.out.printf("%-6s%5.1f  %s%n", ten, tb, xepLoai(tb));
+}
+@main
+inDong("Lan", 9, 8, 9);
+inDong("Huy", 6, 7, 7);
+inDong("Minh", 5, 6, 4);
+--- t0 start
+static boolean coSo(String s) {
+}
+
+static boolean coHoa(String s) {
+}
+
+static boolean matKhauManh(String s) {
+}
+--- t0 answer
+static boolean coSo(String s) {
+    for (char c : s.toCharArray()) if (Character.isDigit(c)) return true;
+    return false;
+}
+
+static boolean coHoa(String s) {
+    for (char c : s.toCharArray()) if (Character.isUpperCase(c)) return true;
+    return false;
+}
+
+static boolean matKhauManh(String s) {
+    return s.length() >= 8 && coSo(s) && coHoa(s);
+}
+--- t0 hint
+Character.isDigit(c) kiểm tra chữ số, Character.isUpperCase(c) kiểm tra chữ hoa. Lặp qua s.toCharArray(), gặp là return true.
+
+=== ky-thuat/tu-dien
+--- 1
+Map<String, Integer> gia = new TreeMap<>();
+gia.put("tra sua", 35000);
+gia.put("ca phe", 25000);
+gia.put("nuoc cam", 30000);
+System.out.println(gia.get("ca phe"));
+System.out.println(gia.getOrDefault("sinh to", 0));
+for (var m : gia.entrySet()) {
+    System.out.println(m.getKey() + " " + m.getValue());
+}
+--- 2
+<p><code>gia.get("sinh to")</code> cho <code>null</code> vì không có khóa đó, còn <code>getOrDefault</code> cho phép đặt giá trị thay thế. <code>TreeMap</code> giữ khóa theo thứ tự tăng dần. <code>HashMap</code> không giữ thứ tự nhưng nhanh hơn, và là loại dùng nhiều nhất.</p><h2>Khuôn đếm</h2><p>Đếm số lần xuất hiện là bài gặp đi gặp lại. Nhớ khuôn này:</p>
+--- 3
+Map<Character, Integer> dem = new HashMap<>();
+for (char c : "banana".toCharArray()) {
+    dem.put(c, dem.getOrDefault(c, 0) + 1);
+}
+System.out.println(dem);
+--- 4
+<h2>Set: chỉ quan tâm có hay không</h2><p><code>HashSet</code> không có phần tử trùng, và <code>contains</code> trả lời gần như tức thì dù có triệu phần tử. Với <code>ArrayList</code>, máy phải dò từng cái.</p>
+--- 5
+Set<String> lopA = Set.of("Lan", "Huy", "Minh");
+Set<String> lopB = Set.of("Huy", "An");
+Set<String> chung = new HashSet<>(lopA);
+chung.retainAll(lopB);              // chỉ giữ người có ở cả hai
+Set<String> gop = new HashSet<>(lopA);
+gop.addAll(lopB);
+System.out.println(chung);
+System.out.println(gop.size());
+System.out.println(lopB.contains("Lan"));
+--- t0 start
+static Map<String, Integer> demTu(String cau) {
+    Map<String, Integer> dem = new HashMap<>();
+
+    return dem;
+}
+--- t0 answer
+static Map<String, Integer> demTu(String cau) {
+    Map<String, Integer> dem = new HashMap<>();
+    for (String tu : cau.toLowerCase().split(" ")) {
+        if (!tu.isEmpty()) dem.put(tu, dem.getOrDefault(tu, 0) + 1);
+    }
+    return dem;
+}
+--- t0 hint
+Dùng khuôn đếm ở trên, lặp trên cau.toLowerCase().split(" "). Câu rỗng cắt ra vẫn có một phần tử rỗng, nhớ bỏ qua nó.
+--- t1 start
+static boolean haiSo(int[] ds, int dich) {
+    Set<Integer> daGap = new HashSet<>();
+}
+--- t1 answer
+static boolean haiSo(int[] ds, int dich) {
+    Set<Integer> daGap = new HashSet<>();
+    for (int x : ds) {
+        if (daGap.contains(dich - x)) return true;
+        daGap.add(x);
+    }
+    return false;
+}
+
+=== ky-thuat/mang-hai-chieu
+--- lead
+Bàn cờ, ảnh, bảng điểm đều có hàng và cột. Ta biểu diễn chúng bằng mảng chứa mảng.
+--- 0
+<h2>Hàng trước, cột sau</h2><p><code>a[i][j]</code> là hàng i, cột j. <code>a.length</code> là số hàng, <code>a[0].length</code> là số cột.</p>
+--- 1
+int[][] a = {
+    {1, 2, 3},
+    {4, 5, 6},
+};
+System.out.println(a[1][2]);
+for (int[] hang : a) {
+    System.out.println("Tổng hàng: " + Arrays.stream(hang).sum());
+}
+for (int j = 0; j < a[0].length; j++) {
+    int tong = 0;
+    for (int i = 0; i < a.length; i++) tong += a[i][j];
+    System.out.println("Cột " + j + " tổng " + tong);
+}
+--- 2
+<h2>Tạo bảng trống</h2><p><code>new int[2][3]</code> cho bảng 2 hàng 3 cột, mọi ô là 0. In thẳng một mảng chỉ ra mã khó hiểu kiểu <code>[I@1b6d35</code>, phải dùng <code>Arrays.toString</code>.</p><p>Coi chừng <code>Arrays.fill(bang, hang)</code>: nó đặt <b>cùng một hàng</b> vào mọi chỗ, sửa một ô thì hàng nào cũng đổi.</p>
+--- 3
+int[][] bang = new int[2][3];
+bang[0][0] = 9;
+for (int[] hang : bang) System.out.println(Arrays.toString(hang));
+
+int[][] hong = new int[2][];
+Arrays.fill(hong, new int[3]);
+hong[0][0] = 9;
+for (int[] hang : hong) System.out.println(Arrays.toString(hang));
+--- t0 start
+static int[][] chuyenVi(int[][] a) {
+}
+--- t0 answer
+static int[][] chuyenVi(int[][] a) {
+    int[][] kq = new int[a[0].length][a.length];
+    for (int i = 0; i < a.length; i++) {
+        for (int j = 0; j < a[0].length; j++) kq[j][i] = a[i][j];
+    }
+    return kq;
+}
+--- t0 hint
+Bảng kết quả có a[0].length hàng và a.length cột. Ô kq[j][i] lấy từ a[i][j].
+--- t1 start
+static int demMin(int[][] b, int h, int c) {
+}
+--- t1 answer
+static int demMin(int[][] b, int h, int c) {
+    int dem = 0;
+    for (int i = h - 1; i <= h + 1; i++) {
+        for (int j = c - 1; j <= c + 1; j++) {
+            boolean giua = i == h && j == c;
+            if (!giua && i >= 0 && i < b.length && j >= 0 && j < b[0].length) dem += b[i][j];
+        }
+    }
+    return dem;
+}
+--- t1 hint
+Lặp i từ h - 1 tới h + 1 và j từ c - 1 tới c + 1. Bỏ ô chính giữa và ô nằm ngoài bảng: phải kiểm tra trước khi đọc b[i][j], nếu không sẽ báo lỗi.
+
+=== ky-thuat/de-quy
+--- 1
+static int giaiThua(int n, String le) {
+    System.out.println(le + "giaiThua(" + n + ")");
+    if (n == 0) return 1;
+    int ketQua = n * giaiThua(n - 1, le + "  ");
+    System.out.println(le + "-> " + ketQua);
+    return ketQua;
+}
+@main
+giaiThua(4, "");
+--- 2
+<p>Các lời gọi xếp chồng lên nhau: lời gọi ngoài phải đợi lời gọi trong xong. Chồng này thường chứa được khoảng mười nghìn lời gọi, đầy thì gặp lỗi <code>StackOverflowError</code>.</p>
+--- 4
+static int goi = 0;
+static int fib(int n) {
+    goi++;
+    return n < 2 ? n : fib(n - 1) + fib(n - 2);
+}
+
+static Map<Integer, Integer> nho = new HashMap<>();
+static int fib2(int n) {
+    if (n < 2) return n;
+    if (!nho.containsKey(n)) nho.put(n, fib2(n - 1) + fib2(n - 2));
+    return nho.get(n);
+}
+@main
+System.out.println(fib(20) + " sau " + goi + " lần gọi");
+System.out.println(fib2(20) + " chỉ tính " + nho.size() + " lần");
+--- t0 start
+static List<Integer> demNguoc(int n) {
+}
+--- t0 answer
+static List<Integer> demNguoc(int n) {
+    List<Integer> kq = new ArrayList<>(List.of(n));
+    if (n > 0) kq.addAll(demNguoc(n - 1));
+    return kq;
+}
+--- t0 hint
+Tạo danh sách chứa n. Nếu n lớn hơn 0 thì addAll kết quả của demNguoc(n - 1) vào sau. Khi n là 0 thì trả về luôn.
+--- t1 ask
+Danh sách có thể chứa danh sách con, lồng bao nhiêu lớp cũng được. Mỗi phần tử của <code>List&lt;?></code> hoặc là số, hoặc là một <code>List</code> khác. Viết hàm <code>tongLong(ds)</code> trả về tổng mọi số.
+--- t1 start
+static int tongLong(List<?> ds) {
+    int tong = 0;
+    for (Object x : ds) {
+    }
+    return tong;
+}
+--- t1 answer
+static int tongLong(List<?> ds) {
+    int tong = 0;
+    for (Object x : ds) {
+        if (x instanceof List<?> con) tong += tongLong(con);
+        else tong += (Integer) x;
+    }
+    return tong;
+}
+--- t1 hint
+Viết if (x instanceof List<?> con) để vừa hỏi vừa lấy ra danh sách con, rồi gọi lại tongLong(con). Còn lại thì đổi sang số bằng (Integer) x.
+--- t1 tests
+tongLong(List.of(1, List.of(2, 3), List.of(List.of(4), 5))) => 15
+tongLong(List.of()) => 0
+tongLong(List.of(List.of(List.of(7)))) => 7
+=== ky-thuat/ngoai-le
+--- 0
+<h2>try và catch</h2>
+--- 1
+static int docTuoi(String s) {
+    try {
+        int tuoi = Integer.parseInt(s);
+        return tuoi >= 0 && tuoi <= 150 ? tuoi : -1;
+    } catch (NumberFormatException e) {
+        return -1;
+    }
+}
+@main
+for (String s : List.of("20", "hai mươi", "-5")) {
+    System.out.println(s + " -> " + docTuoi(s));
+}
+--- 2
+<p>Chỉ bắt đúng loại lỗi mình biết cách xử lý. Viết <code>catch (Exception e) {}</code> trống sẽ nuốt luôn cả những lỗi bạn không ngờ tới, và bạn sẽ mất cả buổi tìm.</p><h2>Tự báo lỗi bằng throw</h2><p>Hàm nhận dữ liệu vô lý thì báo ngay tại chỗ. Trả về một con số sai rồi để chỗ khác hỏng thì khó tìm hơn nhiều.</p><p>Với vài loại lỗi như <code>IOException</code> khi đọc tệp, Java bắt bạn phải <code>catch</code> hoặc ghi <code>throws</code> ở đầu hàm thì mới biên dịch.</p>
+--- 3
+static int chiaTien(int tong, int soNguoi) {
+    if (soNguoi <= 0) {
+        throw new IllegalArgumentException("số người phải lớn hơn 0");
+    }
+    return tong / soNguoi;
+}
+@main
+try {
+    System.out.println(chiaTien(300000, 0));
+} catch (IllegalArgumentException e) {
+    System.out.println("Không chia được: " + e.getMessage());
+}
+--- t0 start
+static int tongHopLe(String[] ds) {
+}
+--- t0 answer
+static int tongHopLe(String[] ds) {
+    int tong = 0;
+    for (String s : ds) {
+        try {
+            tong += Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            // không phải số nguyên thì bỏ qua
+        }
+    }
+    return tong;
+}
+--- t0 hint
+Đặt try bên trong vòng lặp, để một phần tử hỏng không làm dừng cả vòng. Bắt đúng NumberFormatException, lỗi mà Integer.parseInt báo ra.
+--- t0 tests
+tongHopLe(new String[]{"1", "hai", "3"}) => 4
+tongHopLe(new String[]{"-5", "", "2.5"}) => -5
+tongHopLe(new String[]{}) => 0
+--- t1 ask
+Viết hàm <code>rutTien(soDu, soTien)</code> trả về số dư mới. Báo <code>IllegalArgumentException</code> nếu số tiền không lớn hơn 0 hoặc vượt quá số dư.
+--- t1 start
+static int rutTien(int soDu, int soTien) {
+}
+--- t1 answer
+static int rutTien(int soDu, int soTien) {
+    if (soTien <= 0) throw new IllegalArgumentException("số tiền phải lớn hơn 0");
+    if (soTien > soDu) throw new IllegalArgumentException("không đủ số dư");
+    return soDu - soTien;
+}
+--- t1 hint
+Kiểm tra hai điều kiện sai trước bằng if và throw new IllegalArgumentException("..."), rồi mới return.
+=== ky-thuat/go-loi
+--- 0
+<h2>Đọc dòng đầu của thông báo lỗi</h2><p>Dòng đầu cho biết loại lỗi và lý do. Các dòng <code>at ...</code> bên dưới chỉ đường đi, dòng <code>at</code> đầu tiên là chỗ hỏng. Chạy thử đoạn này:</p>
+--- 1
+static int trungBinh(int[] ds) {
+    int tong = 0;
+    for (int x : ds) tong += x;
+    return tong / ds.length;
+}
+@main
+System.out.println(trungBinh(new int[]{8, 9}));
+System.out.println(trungBinh(new int[]{}));
+--- 2
+<p>Lỗi hiện ở dòng 7, nhưng dòng 7 không sai. Nguyên nhân là mảng rỗng ở dòng 12. Nơi phát lỗi và nơi gây lỗi thường khác nhau.</p>
+--- 4
+static int lonNhat(int... ds) {
+    int lon = ds[0];
+    for (int x : ds) {
+        if (x > lon) lon = x;
+    }
+    return lon;
+}
+
+static void phaiBang(int co, int can) {
+    if (co != can) throw new IllegalStateException("cần " + can + ", có " + co);
+}
+@main
+phaiBang(lonNhat(3, 9, 4), 9);
+phaiBang(lonNhat(-5, -2), -2);
+phaiBang(lonNhat(7), 7);
+System.out.println("Mọi phép thử đều đạt");
+--- t0 start
+static int tim(int[] ds, int x) {
+    for (int i = 0; i < ds.length; i++) {
+        if (ds[i] == x) {
+            return i;
+        } else {
+            return -1;
+        }
+    }
+    return -1;
+}
+--- t0 answer
+static int tim(int[] ds, int x) {
+    for (int i = 0; i < ds.length; i++) {
+        if (ds[i] == x) return i;
+    }
+    return -1;
+}
+--- t1 start
+static List<Integer> boAm(List<Integer> ds) {
+    for (int i = 0; i < ds.size(); i++) {
+        if (ds.get(i) < 0) {
+            ds.remove(i);
+        }
+    }
+    return ds;
+}
+--- t1 answer
+static List<Integer> boAm(List<Integer> ds) {
+    List<Integer> kq = new ArrayList<>();
+    for (int x : ds) {
+        if (x >= 0) kq.add(x);
+    }
+    return kq;
+}
+--- t1 tests
+boAm(new ArrayList<>(List.of(-1, -2, 3))) => [3]
+boAm(new ArrayList<>(List.of(5, -1, 0))) => [5, 0]
+boAm(new ArrayList<>(List.of(-1, -1, -1))) => []
+
+=== huong-doi-tuong/lop
+--- 1
+SinhVien a = new SinhVien("Lan", 8);
+SinhVien b = new SinhVien("Huy", 4);
+System.out.println(a.ten + " " + a.dau());
+System.out.println(b.ten + " " + b.dau());
+@class
+class SinhVien {
+    String ten;
+    double diem;
+
+    SinhVien(String ten, double diem) {
+        this.ten = ten;
+        this.diem = diem;
+    }
+
+    boolean dau() {
+        return diem >= 5;
+    }
+}
+--- 2
+<ul><li>Hàm cùng tên với lớp là <b>hàm tạo</b>, chạy khi gọi <code>new</code>, dùng để đặt giá trị ban đầu.</li><li><code>this</code> là chính đối tượng đang được gọi. <code>this.ten = ten</code> là cất tham số vào thuộc tính cùng tên.</li><li><code>dau()</code> không có <code>static</code> vì nó cần một đối tượng cụ thể. Hàm <code>static</code> thuộc về lớp, gọi được mà không cần <code>new</code>. Đó là lý do <code>main</code> phải là <code>static</code>: lúc chương trình bắt đầu chưa có đối tượng nào.</li></ul><h2>In cho dễ đọc</h2><p>Viết lại <code>toString</code> thì khi in ra sẽ thấy nội dung thay vì mã khó hiểu.</p>
+--- 3
+Diem a = new Diem(1, 2), b = new Diem(3, 4);
+System.out.println(a + " " + b);
+@class
+class Diem {
+    int x, y;
+
+    Diem(int x, int y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    @Override
+    public String toString() {
+        return "(" + x + ", " + y + ")";
+    }
+}
+--- t0 start
+@class
+class HinhChuNhat {
+    int dai, rong;
+
+    HinhChuNhat(int dai, int rong) {
+        this.dai = dai;
+        this.rong = rong;
+    }
+
+}
+--- t0 answer
+@class
+class HinhChuNhat {
+    int dai, rong;
+
+    HinhChuNhat(int dai, int rong) {
+        this.dai = dai;
+        this.rong = rong;
+    }
+
+    int dienTich() {
+        return dai * rong;
+    }
+
+    boolean laVuong() {
+        return dai == rong;
+    }
+}
+--- t0 hint
+Hàm tạo đã có sẵn. Thêm hai phương thức, không có static, dùng thẳng dai và rong.
+=== huong-doi-tuong/dong-goi
+--- 1
+TaiKhoan tk = new TaiKhoan();
+tk.nap(500);
+System.out.println(tk.getSoDu());
+try {
+    tk.nap(-100);
+} catch (IllegalArgumentException e) {
+    System.out.println("Từ chối: " + e.getMessage());
+}
+@class
+class TaiKhoan {
+    private int soDu = 0;
+
+    void nap(int tien) {
+        if (tien <= 0) throw new IllegalArgumentException("số tiền phải lớn hơn 0");
+        soDu += tien;
+    }
+
+    int getSoDu() {
+        return soDu;
+    }
+}
+--- 3
+<h2>private cấm thật sự</h2><p>Viết <code>tk.soDu = -5</code> ở ngoài lớp thì chương trình không biên dịch được. Lỗi hiện ra trước khi chạy, rẻ hơn nhiều so với lỗi hiện ra khi khách đang dùng.</p><p>Đừng tạo <code>get</code> và <code>set</code> cho mọi thuộc tính theo thói quen: ai cũng <code>setSoDu</code> được thì <code>private</code> chẳng còn ý nghĩa.</p>
+--- t0 ask
+Viết lớp <code>GioHang</code> có <code>them(ten, gia, soLuong)</code> và <code>tong()</code>. Thêm trùng tên thì cộng dồn số lượng. Báo <code>IllegalArgumentException</code> nếu số lượng nhỏ hơn 1.
+--- t0 start
+@class
+class GioHang {
+    private record Mon(int gia, int soLuong) {}
+    private final Map<String, Mon> mon = new HashMap<>();
+
+}
+--- t0 answer
+@class
+class GioHang {
+    private record Mon(int gia, int soLuong) {}
+    private final Map<String, Mon> mon = new HashMap<>();
+
+    void them(String ten, int gia, int soLuong) {
+        if (soLuong < 1) throw new IllegalArgumentException("số lượng phải từ 1");
+        int cu = mon.containsKey(ten) ? mon.get(ten).soLuong() : 0;
+        mon.put(ten, new Mon(gia, cu + soLuong));
+    }
+
+    int tong() {
+        int tong = 0;
+        for (Mon m : mon.values()) tong += m.gia() * m.soLuong();
+        return tong;
+    }
+}
+--- t0 hint
+record Mon là lớp gọn chỉ để chứa dữ liệu, đọc bằng m.gia() và m.soLuong(). Lấy số lượng cũ nếu đã có, rồi put lại một Mon mới với số lượng cộng dồn.
+
+=== huong-doi-tuong/ke-thua
+--- 1
+List<NhanVien> ds = List.of(new NhanVien("Lan", 10), new BanHang("Huy", 8, 100));
+for (NhanVien nv : ds) {
+    System.out.println(nv.ten + " " + nv.luong());
+}
+@class
+class NhanVien {
+    String ten;
+    double luongCb;
+
+    NhanVien(String ten, double luongCb) {
+        this.ten = ten;
+        this.luongCb = luongCb;
+    }
+
+    double luong() {
+        return luongCb;
+    }
+}
+
+class BanHang extends NhanVien {
+    double doanhSo;
+
+    BanHang(String ten, double luongCb, double doanhSo) {
+        super(ten, luongCb);
+        this.doanhSo = doanhSo;
+    }
+
+    @Override
+    double luong() {
+        return super.luong() + doanhSo * 0.05;
+    }
+}
+--- t0 start
+static double tongDienTich(List<Hinh> ds) {
+}
+@class
+class Hinh {
+    double dienTich() {
+        return 0;
+    }
+}
+
+class Vuong extends Hinh {
+}
+--- t0 answer
+static double tongDienTich(List<Hinh> ds) {
+    double tong = 0;
+    for (Hinh h : ds) tong += h.dienTich();
+    return tong;
+}
+@class
+class Hinh {
+    double dienTich() {
+        return 0;
+    }
+}
+
+class Vuong extends Hinh {
+    double canh;
+
+    Vuong(double canh) {
+        this.canh = canh;
+    }
+
+    @Override
+    double dienTich() {
+        return canh * canh;
+    }
+}
+
+class Tron extends Hinh {
+    double r;
+
+    Tron(double r) {
+        this.r = r;
+    }
+
+    @Override
+    double dienTich() {
+        return 3.14 * r * r;
+    }
+}
+--- t0 hint
+Mỗi lớp con có hàm tạo riêng và viết lại dienTich. Hàm tổng chỉ cần gọi h.dienTich() cho từng hình. Ghi @Override để Java báo lỗi khi bạn gõ sai tên hàm.
+--- t0 tests
+new Vuong(3).dienTich() => 9
+new Tron(2).dienTich() => 12.56
+tongDienTich(List.of(new Vuong(2), new Tron(1), new Hinh())) => 7.14
+new Tron(1) instanceof Hinh => true
+
+=== huong-doi-tuong/thiet-ke-lop
+--- 1
+KhuyenMai[] cacKieu = {new KhongGiam(), new GiamPhanTram(20), new GiamTien(30)};
+for (KhuyenMai km : cacKieu) {
+    System.out.println(new DonHang(100, km).phaiTra());
+}
+@class
+interface KhuyenMai {   // hợp đồng: ai cũng phải có apDung
+    double apDung(double tien);
+}
+
+record KhongGiam() implements KhuyenMai {
+    public double apDung(double tien) { return tien; }
+}
+
+record GiamPhanTram(double phanTram) implements KhuyenMai {
+    public double apDung(double tien) { return tien * (100 - phanTram) / 100; }
+}
+
+record GiamTien(double soTien) implements KhuyenMai {
+    public double apDung(double tien) { return Math.max(0, tien - soTien); }
+}
+
+record DonHang(double tien, KhuyenMai khuyenMai) {
+    double phaiTra() { return khuyenMai.apDung(tien); }
+}
+--- t0 start
+@class
+class ThuVien {
+    // tên sách -> người đang mượn, null là còn trên kệ
+    private final Map<String, String> sach = new TreeMap<>();
+
+}
+--- t0 answer
+@class
+class ThuVien {
+    private final Map<String, String> sach = new TreeMap<>();
+
+    void themSach(String ten) {
+        sach.putIfAbsent(ten, null);
+    }
+
+    boolean muon(String ten, String nguoi) {
+        if (!sach.containsKey(ten) || sach.get(ten) != null) return false;
+        sach.put(ten, nguoi);
+        return true;
+    }
+
+    void tra(String ten) {
+        if (sach.containsKey(ten)) sach.put(ten, null);
+    }
+
+    List<String> dangMuon(String nguoi) {
+        List<String> kq = new ArrayList<>();
+        for (var s : sach.entrySet()) {
+            if (nguoi.equals(s.getValue())) kq.add(s.getKey());
+        }
+        return kq;
+    }
+}
+--- t0 hint
+Một Map là đủ: khóa là tên sách, giá trị là người mượn hoặc null. Mượn được khi containsKey và giá trị đang là null. TreeMap tự xếp khóa theo bảng chữ cái.
+
+=== giai-thuat/do-phuc-tap
+--- 1
+static int motVong(int n) {
+    int buoc = 0;
+    for (int i = 0; i < n; i++) buoc++;
+    return buoc;
+}
+
+static int haiVong(int n) {
+    int buoc = 0;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) buoc++;
+    }
+    return buoc;
+}
+
+static int chiaDoi(int n) {
+    int buoc = 0;
+    while (n > 1) {
+        n /= 2;
+        buoc++;
+    }
+    return buoc;
+}
+@main
+for (int n : new int[]{100, 200, 400}) {
+    System.out.println(n + " " + motVong(n) + " " + haiVong(n) + " " + chiaDoi(n));
+}
+--- 3
+<h2>Vòng lặp ẩn</h2><p><code>danhSach.contains(x)</code> trông như một bước nhưng máy phải dò từng phần tử, tức O(n). Đặt nó trong vòng lặp thành O(n²). Đổi <code>ArrayList</code> sang <code>HashSet</code> thì còn O(n).</p>
+--- t0 start
+static boolean coTrung(int[] ds) {
+    for (int i = 0; i < ds.length; i++) {
+        for (int j = i + 1; j < ds.length; j++) {
+            if (ds[i] == ds[j]) return true;
+        }
+    }
+    return false;
+}
+--- t0 answer
+static boolean coTrung(int[] ds) {
+    Set<Integer> daGap = new HashSet<>();
+    for (int x : ds) {
+        if (!daGap.add(x)) return true;
+    }
+    return false;
+}
+--- t0 hint
+HashSet không chứa phần tử trùng, và add trả về false nếu phần tử đã có. Chỉ cần một vòng lặp.
+--- t0 tests
+coTrung(new int[]{1, 2, 3, 2}) => true
+coTrung(new int[]{}) => false
+coTrung(java.util.stream.IntStream.range(0, 400000).toArray()) => false
+=== giai-thuat/tim-kiem
+--- 1
+static int tim(int[] ds, int x) {
+    int trai = 0, phai = ds.length - 1;
+    while (trai <= phai) {
+        int giua = (trai + phai) / 2;
+        System.out.println("Xét " + Arrays.toString(Arrays.copyOfRange(ds, trai, phai + 1)) + ", giữa là " + ds[giua]);
+        if (ds[giua] == x) return giua;
+        if (ds[giua] < x) trai = giua + 1;
+        else phai = giua - 1;
+    }
+    return -1;
+}
+@main
+System.out.println(tim(new int[]{2, 5, 8, 12, 16, 23, 38, 56}, 23));
+--- t0 ask
+Viết hàm <code>viTriDau(ds, x)</code> trả về vị trí đầu tiên có giá trị lớn hơn hoặc bằng x trong mảng tăng dần. Không có thì trả về <code>ds.length</code>.
+--- t0 start
+static int viTriDau(int[] ds, int x) {
+    int trai = 0, phai = ds.length;
+}
+--- t0 answer
+static int viTriDau(int[] ds, int x) {
+    int trai = 0, phai = ds.length;
+    while (trai < phai) {
+        int giua = (trai + phai) / 2;
+        if (ds[giua] < x) trai = giua + 1;
+        else phai = giua;
+    }
+    return trai;
+}
+
+=== giai-thuat/sap-xep
+--- 1
+static int[] chonDan(int[] goc) {
+    int[] a = goc.clone();
+    for (int i = 0; i < a.length; i++) {
+        int nho = i;
+        for (int j = i + 1; j < a.length; j++) {
+            if (a[j] < a[nho]) nho = j;
+        }
+        int tam = a[i];
+        a[i] = a[nho];
+        a[nho] = tam;
+        System.out.println(Arrays.toString(a));
+    }
+    return a;
+}
+@main
+chonDan(new int[]{5, 2, 9, 1});
+--- 2
+<h2>Trộn: chia đôi, sắp từng nửa, ghép lại, O(n log n)</h2><p>Ghép hai mảng đã sắp xếp chỉ cần một lượt: so hai phần tử đầu, lấy cái nhỏ hơn. Chia đôi thì có log n tầng, mỗi tầng ghép hết n phần tử.</p><h2>Dùng hàm có sẵn cho đúng</h2><p><code>Arrays.sort(a)</code> cho mảng, <code>ds.sort(...)</code> cho danh sách, cả hai sửa tại chỗ. <code>Comparator.comparing(...)</code> nói sắp theo gì, nối thêm <code>thenComparing</code> cho tiêu chí thứ hai.</p>
+--- 3
+record Sv(String ten, int diem) {}
+List<Sv> ds = new ArrayList<>(List.of(new Sv("Lan", 8), new Sv("Huy", 9), new Sv("An", 8)));
+
+ds.sort(Comparator.comparing(Sv::diem).reversed());
+for (Sv s : ds) System.out.print(s.ten() + " " + s.diem() + ", ");
+System.out.println();
+
+ds.sort(Comparator.comparing(Sv::diem).reversed().thenComparing(Sv::ten));
+for (Sv s : ds) System.out.print(s.ten() + " " + s.diem() + ", ");
+System.out.println();
+--- 4
+<p>Dòng đầu: Lan vẫn đứng trước An vì cùng 8 điểm và giữ thứ tự cũ. Tính chất đó gọi là ổn định, <code>List.sort</code> bảo đảm điều này. Dòng sau: bằng điểm thì xếp theo tên.</p>
+--- t0 ask
+Viết hàm <code>tron(a, b)</code> ghép hai mảng tăng dần thành một mảng tăng dần. Không dùng <code>Arrays.sort</code>.
+--- t0 start
+static int[] tron(int[] a, int[] b) {
+    int[] kq = new int[a.length + b.length];
+    int i = 0, j = 0;
+}
+--- t0 answer
+static int[] tron(int[] a, int[] b) {
+    int[] kq = new int[a.length + b.length];
+    int i = 0, j = 0;
+    for (int k = 0; k < kq.length; k++) {
+        boolean layA = j == b.length || (i < a.length && a[i] <= b[j]);
+        kq[k] = layA ? a[i++] : b[j++];
+    }
+    return kq;
+}
+--- t0 hint
+Mỗi lượt lấy một phần tử. Lấy từ a khi b đã hết, hoặc khi a còn và a[i] <= b[j]. Còn lại lấy từ b.
+--- t1 start
+static int[] tron(int[] a, int[] b) {
+}
+
+static int[] sapXep(int[] a) {
+}
+--- t1 answer
+static int[] tron(int[] a, int[] b) {
+    int[] kq = new int[a.length + b.length];
+    int i = 0, j = 0;
+    for (int k = 0; k < kq.length; k++) {
+        boolean layA = j == b.length || (i < a.length && a[i] <= b[j]);
+        kq[k] = layA ? a[i++] : b[j++];
+    }
+    return kq;
+}
+
+static int[] sapXep(int[] a) {
+    if (a.length <= 1) return a;
+    int giua = a.length / 2;
+    return tron(sapXep(Arrays.copyOfRange(a, 0, giua)), sapXep(Arrays.copyOfRange(a, giua, a.length)));
+}
+--- t1 hint
+Điều kiện dừng: mảng có 0 hoặc 1 phần tử. Còn lại thì cắt đôi bằng Arrays.copyOfRange(a, 0, giua) và Arrays.copyOfRange(a, giua, a.length), sắp hai nửa bằng đệ quy rồi trộn.
+--- t1 tests
+sapXep(new int[]{5, 2, 9, 1, 5}) => [1, 2, 5, 5, 9]
+sapXep(new int[]{}) => []
+do int[] tang = java.util.stream.IntStream.range(0, 3000).toArray(), giam = java.util.stream.IntStream.range(0, 3000).map(x -> 2999 - x).toArray();
+Arrays.equals(sapXep(giam), tang) => true
+=== giai-thuat/ngan-xep
+--- 0
+<h2>Ngăn xếp (stack): vào sau ra trước</h2><p>Nút Hoàn tác, nút Quay lại của trình duyệt, và cả lời gọi hàm đều là ngăn xếp. Trong Java dùng <code>ArrayDeque</code>: <code>push</code> để đặt lên, <code>pop</code> để lấy ra, <code>peek</code> để xem mà không lấy. Lớp <code>Stack</code> cũng có nhưng đã cũ, tài liệu Java khuyên không dùng nữa.</p>
+--- 1
+Deque<String> lichSu = new ArrayDeque<>();
+for (String trang : List.of("trang chủ", "sản phẩm", "giỏ hàng")) {
+    lichSu.push(trang);
+}
+System.out.println("Quay lại từ " + lichSu.pop());
+System.out.println("Đang ở " + lichSu.peek());
+--- 2
+<h2>Hàng đợi (queue): vào trước ra trước</h2><p>Cũng dùng <code>ArrayDeque</code>: <code>add</code> vào cuối, <code>poll</code> lấy người đầu, trống thì cho <code>null</code>. Đừng dùng <code>ds.remove(0)</code> trên <code>ArrayList</code>: mỗi lần lấy phần tử đầu, danh sách phải dồn hết phần sau lên, tốn O(n).</p>
+--- 3
+Queue<String> hang = new ArrayDeque<>(List.of("Lan", "Huy"));
+hang.add("An");
+System.out.println(hang.poll() + " được phục vụ");
+System.out.println(hang);
+--- t0 start
+static boolean ngoacDung(String s) {
+    Map<Character, Character> cap = Map.of(')', '(', ']', '[', '}', '{');
+    Deque<Character> chong = new ArrayDeque<>();
+}
+--- t0 answer
+static boolean ngoacDung(String s) {
+    Map<Character, Character> cap = Map.of(')', '(', ']', '[', '}', '{');
+    Deque<Character> chong = new ArrayDeque<>();
+    for (char c : s.toCharArray()) {
+        if ("([{".indexOf(c) >= 0) chong.push(c);
+        else if (cap.containsKey(c) && !cap.get(c).equals(chong.poll())) return false;
+    }
+    return chong.isEmpty();
+}
+
+=== giai-thuat/lien-ket
+--- 1
+Nut dau = new Nut(1, new Nut(2, new Nut(3, null)));
+for (Nut n = dau; n != null; n = n.sau) {
+    System.out.print(n.giaTri + " -> ");
+}
+System.out.println("hết");
+
+// chèn 9 vào sau nút đầu: chỉ đổi hai mũi tên
+dau.sau = new Nut(9, dau.sau);
+System.out.println(dau.sau.giaTri + " " + dau.sau.sau.giaTri);
+@class
+class Nut {
+    int giaTri;
+    Nut sau;
+
+    Nut(int giaTri, Nut sau) {
+        this.giaTri = giaTri;
+        this.sau = sau;
+    }
+}
+--- t0 start
+static Nut daoNguoc(Nut dau) {
+    Nut truoc = null;
+}
+
+static Nut tao(int[] ds) {
+    Nut dau = null;
+    for (int i = ds.length - 1; i >= 0; i--) dau = new Nut(ds[i], dau);
+    return dau;
+}
+
+static List<Integer> lietKe(Nut dau) {
+    List<Integer> kq = new ArrayList<>();
+    for (; dau != null; dau = dau.sau) kq.add(dau.giaTri);
+    return kq;
+}
+@class
+class Nut {
+    int giaTri;
+    Nut sau;
+
+    Nut(int giaTri, Nut sau) {
+        this.giaTri = giaTri;
+        this.sau = sau;
+    }
+}
+--- t0 answer
+static Nut daoNguoc(Nut dau) {
+    Nut truoc = null;
+    while (dau != null) {
+        Nut ke = dau.sau;
+        dau.sau = truoc;
+        truoc = dau;
+        dau = ke;
+    }
+    return truoc;
+}
+
+static Nut tao(int[] ds) {
+    Nut dau = null;
+    for (int i = ds.length - 1; i >= 0; i--) dau = new Nut(ds[i], dau);
+    return dau;
+}
+
+static List<Integer> lietKe(Nut dau) {
+    List<Integer> kq = new ArrayList<>();
+    for (; dau != null; dau = dau.sau) kq.add(dau.giaTri);
+    return kq;
+}
+@class
+class Nut {
+    int giaTri;
+    Nut sau;
+
+    Nut(int giaTri, Nut sau) {
+        this.giaTri = giaTri;
+        this.sau = sau;
+    }
+}
+
+=== giai-thuat/cay
+--- 1
+static Nut them(Nut goc, int gt) {
+    if (goc == null) return new Nut(gt);
+    if (gt < goc.gt) goc.trai = them(goc.trai, gt);
+    else if (gt > goc.gt) goc.phai = them(goc.phai, gt);
+    return goc;
+}
+
+static void ve(Nut n, String le) {
+    if (n == null) return;
+    ve(n.phai, le + "    ");
+    System.out.println(le + n.gt);
+    ve(n.trai, le + "    ");
+}
+@main
+Nut goc = null;
+for (int x : new int[]{50, 30, 70, 20, 40, 60, 80}) {
+    goc = them(goc, x);
+}
+ve(goc, "");
+@class
+class Nut {
+    int gt;
+    Nut trai, phai;
+
+    Nut(int gt) {
+        this.gt = gt;
+    }
+}
+--- t0 start
+static int chieuCao(Nut n) {
+}
+
+static List<Integer> theoThuTu(Nut n) {
+}
+
+static Nut them(Nut n, int gt) {
+    if (n == null) return new Nut(gt);
+    if (gt < n.gt) n.trai = them(n.trai, gt);
+    else n.phai = them(n.phai, gt);
+    return n;
+}
+
+static Nut dung(int[] ds) {
+    Nut goc = null;
+    for (int x : ds) goc = them(goc, x);
+    return goc;
+}
+@class
+class Nut {
+    int gt;
+    Nut trai, phai;
+
+    Nut(int gt) {
+        this.gt = gt;
+    }
+}
+--- t0 answer
+static int chieuCao(Nut n) {
+    if (n == null) return 0;
+    return 1 + Math.max(chieuCao(n.trai), chieuCao(n.phai));
+}
+
+static List<Integer> theoThuTu(Nut n) {
+    List<Integer> kq = new ArrayList<>();
+    if (n == null) return kq;
+    kq.addAll(theoThuTu(n.trai));
+    kq.add(n.gt);
+    kq.addAll(theoThuTu(n.phai));
+    return kq;
+}
+
+static Nut them(Nut n, int gt) {
+    if (n == null) return new Nut(gt);
+    if (gt < n.gt) n.trai = them(n.trai, gt);
+    else n.phai = them(n.phai, gt);
+    return n;
+}
+
+static Nut dung(int[] ds) {
+    Nut goc = null;
+    for (int x : ds) goc = them(goc, x);
+    return goc;
+}
+@class
+class Nut {
+    int gt;
+    Nut trai, phai;
+
+    Nut(int gt) {
+        this.gt = gt;
+    }
+}
+--- t0 hint
+Cả hai đều đệ quy với điều kiện dừng là n bằng null. Chiều cao là 1 cộng chiều cao của nhánh cao hơn. Danh sách là nhánh trái, rồi n.gt, rồi nhánh phải.
+
+=== giai-thuat/do-thi
+--- 1
+Map<String, List<String>> duong = Map.of(
+    "Huế", List.of("Đà Nẵng", "Quảng Trị"),
+    "Đà Nẵng", List.of("Huế", "Hội An"),
+    "Quảng Trị", List.of("Huế", "Vinh"),
+    "Hội An", List.of("Đà Nẵng"),
+    "Vinh", List.of("Quảng Trị", "Hà Nội"),
+    "Hà Nội", List.of("Vinh"));
+Map<String, Integer> xa = new HashMap<>(Map.of("Huế", 0));
+Queue<String> hang = new ArrayDeque<>(List.of("Huế"));
+while (!hang.isEmpty()) {
+    String noi = hang.poll();
+    System.out.println(noi + ": " + xa.get(noi));
+    for (String ke : duong.get(noi)) {
+        if (!xa.containsKey(ke)) {
+            xa.put(ke, xa.get(noi) + 1);
+            hang.add(ke);
+        }
+    }
+}
+--- 3
+<h2>Khi đường dài ngắn khác nhau</h2><p>BFS chỉ đếm số chặng. Có độ dài thì dùng Dijkstra: luôn mở rộng điểm đang gần nhất, lấy ra bằng hàng đợi ưu tiên (<code>PriorityQueue</code>). Google Maps dựa trên ý tưởng này cộng nhiều mẹo tăng tốc.</p>
+--- t0 start
+static int soBuoc(String[] m) {
+    int h = m.length, c = m[0].length();
+}
+--- t0 answer
+static int soBuoc(String[] m) {
+    int h = m.length, c = m[0].length();
+    int[][] xa = new int[h][c];
+    for (int[] hang : xa) Arrays.fill(hang, -1);
+    xa[0][0] = 0;
+    Queue<int[]> doi = new ArrayDeque<>();
+    doi.add(new int[]{0, 0});
+    int[][] huong = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    while (!doi.isEmpty()) {
+        int[] o = doi.poll();
+        for (int[] d : huong) {
+            int x = o[0] + d[0], y = o[1] + d[1];
+            if (x < 0 || x >= h || y < 0 || y >= c || m[x].charAt(y) != '.' || xa[x][y] >= 0) continue;
+            xa[x][y] = xa[o[0]][o[1]] + 1;
+            doi.add(new int[]{x, y});
+        }
+    }
+    return xa[h - 1][c - 1];
+}
+
+=== giai-thuat/quy-hoach-dong
+--- 1
+static int soCach(int n) {
+    int[] cach = new int[n + 1];
+    cach[0] = cach[1] = 1;
+    for (int i = 2; i <= n; i++) {
+        cach[i] = cach[i - 1] + cach[i - 2];
+    }
+    System.out.println(Arrays.toString(cach));
+    return cach[n];
+}
+@main
+System.out.println(soCach(10));
+--- t0 start
+static int itDong(int[] menhGia, int tien) {
+    // f[t] là số đồng ít nhất để có đúng t
+    final int VO_CUC = 1_000_000_000;
+    int[] f = new int[tien + 1];
+    Arrays.fill(f, VO_CUC);
+    f[0] = 0;
+}
+--- t0 answer
+static int itDong(int[] menhGia, int tien) {
+    final int VO_CUC = 1_000_000_000;
+    int[] f = new int[tien + 1];
+    Arrays.fill(f, VO_CUC);
+    f[0] = 0;
+    for (int t = 1; t <= tien; t++) {
+        for (int m : menhGia) {
+            if (m <= t) f[t] = Math.min(f[t], f[t - m] + 1);
+        }
+    }
+    return f[tien] >= VO_CUC ? -1 : f[tien];
+}

@@ -1,0 +1,112 @@
+import { graph } from '../sim.js';
+
+// traffic: request mỗi giây lúc cao điểm. hot: tỉ lệ đọc trúng cache khi mọi máy cache chạy tốt.
+export const CHALLENGES = {
+  'trang-tin': {
+    title: 'Trang tin của trường',
+    brief: 'Phòng công tác sinh viên cần một trang đăng thông báo. Ngày công bố lịch thi, cả trường vào xem cùng lúc.',
+    notes: ['Sinh viên vào đọc, vài thầy cô đăng bài.', 'Ngân sách nhỏ, càng ít khối càng tốt.'],
+    traffic: { read: 300, write: 10, hot: 0.8 },
+    goals: { latency: 200, cost: 300 },
+    parts: ['lb', 'app', 'cache', 'db'],
+    hints: ['Request cần một nơi chạy code và một nơi giữ dữ liệu.', 'Một app server chịu 500 request mỗi giây. Đề này có 310.', 'Nối Người dùng tới App server, rồi App server tới Database. Thế là đủ.'],
+    solution: graph('client app db', 'client>app app>db'),
+    why: 'Tải 310 mỗi giây nằm gọn trong sức một app server và một database. Load balancer hay cache ở đây chỉ thêm tiền và thêm thứ để hỏng. Biết lúc nào chưa cần thêm khối cũng là kỹ năng thiết kế.',
+    followups: [
+      ['App server hỏng thì sao?', 'Trang ngừng tới khi có người bật lại. Với trang thông báo của trường, vài phút ngừng thường chấp nhận được. Nếu không, thêm một app server và load balancer.'],
+      ['Dữ liệu có mất không?', 'Có thể, nếu ổ đĩa của database hỏng. Tối thiểu phải sao lưu tự động hằng ngày sang nơi khác, và thử khôi phục ít nhất một lần.'],
+      ['Tháng sau có thêm 10 trường dùng chung?', 'Tải lên khoảng 3.100 mỗi giây. App server đầy trước, rồi tới database. Khi đó mới thêm load balancer và cache.'],
+    ],
+  },
+  'tra-sua': {
+    title: 'Đặt trà sữa giờ trưa',
+    brief: 'Chuỗi trà sữa tung mã giảm giá lúc 11 giờ. Mọi người mở app cùng lúc để xem menu và đặt món.',
+    notes: ['Mỗi lượt đặt món là một lệnh ghi.', 'Đề này chưa cho dùng cache, hãy giải bằng cách thêm máy.'],
+    traffic: { read: 1400, write: 200 },
+    goals: { latency: 230, cost: 480 },
+    parts: ['lb', 'app', 'db'],
+    hints: ['Tổng 1.600 mỗi giây, một app server chịu 500. Cần ít nhất mấy máy?', 'Nhiều app server mà không có load balancer thì chỉ một máy làm việc.', 'Bốn máy là vừa đủ sức nhưng chạy 80% nên chậm. Thử năm máy.'],
+    solution: graph('client lb app*5 db', 'client>lb lb>app app>db'),
+    why: 'Bốn app server đã đủ sức chứa nhưng chạy ở 80% nên request phải xếp hàng, độ trễ vượt mục tiêu. Máy thứ năm kéo xuống 64%. Tính số máy nên nhắm 60–70% sức chứ không phải 100%.',
+    followups: [
+      ['Có nên để 5 máy chạy cả ngày không?', 'Không cần. Cho tự thêm bớt máy theo tải (autoscaling). Nhưng máy mới mất vài phút để khởi động, nên với giờ biết trước như 11 giờ trưa thì hẹn giờ bật sẵn từ 10 giờ 50.'],
+      ['Khách bấm đặt hai lần vì mạng chậm?', 'App gửi kèm một mã đơn tạo sẵn ở máy khách (idempotency key). Server thấy mã đã có thì trả lại đơn cũ thay vì tạo đơn mới.'],
+      ['Database đang ở 80% sức. Bước tiếp theo là gì?', 'Menu gần như không đổi trong ngày, nên cache menu trước. Phần lớn 1.400 lượt đọc sẽ biến mất khỏi database.'],
+    ],
+  },
+  'rut-gon-link': {
+    title: 'Rút gọn link có ảnh xem trước',
+    brief: 'Dịch vụ kiểu bit.ly: tạo link ngắn, bấm vào thì chuyển tới trang gốc. Mỗi link có một ảnh xem trước khi chia sẻ.',
+    notes: ['Một số ít link hot chiếm phần lớn lượt bấm, cache giữ được 90%.', 'Ảnh xem trước không bao giờ đổi.'],
+    traffic: { read: 6000, write: 100, file: 4000, hot: 0.9 },
+    goals: { latency: 70, cost: 1100 },
+    parts: ['cdn', 'lb', 'app', 'cache', 'db', 'storage'],
+    hints: ['Có hai luồng khác nhau: 6.100 request cần app xử lý và 4.000 lượt tải ảnh. Tách chúng ra.', 'Luồng ảnh: Người dùng tới CDN, CDN tới Kho file.', 'Luồng link: load balancer, khoảng 16 app server, cache, và một database cho phần trượt cache.'],
+    solution: graph('client cdn lb storage app*16 cache db', 'client>cdn client>lb cdn>storage lb>app app>cache app>db'),
+    why: 'Đọc gấp 60 lần ghi nên cache là khối đáng tiền nhất: 60 đô thay cho ba database thêm. CDN trả 95% lượt ảnh, app server không phải đụng tới file nào.',
+    followups: [
+      ['Tạo mã ngắn thế nào để không trùng?', 'Dùng số đếm tăng dần rồi đổi sang hệ 62 (a–z, A–Z, 0–9). Bảy ký tự cho khoảng 3.500 tỉ mã. Muốn khó đoán thì sinh ngẫu nhiên và để ràng buộc UNIQUE trong database bắt trùng.'],
+      ['Chuyển hướng bằng 301 hay 302?', '301 là vĩnh viễn, trình duyệt nhớ luôn nên nhẹ server nhưng bạn không đếm được lượt bấm sau. 302 thì lần nào cũng qua server, đếm được đầy đủ.'],
+      ['Đếm lượt bấm mà không làm chậm chuyển hướng?', 'Đẩy sự kiện bấm vào hàng đợi rồi chuyển hướng ngay. Worker cộng dồn và ghi mỗi vài giây một lần.'],
+    ],
+  },
+  'chia-se-anh': {
+    title: 'Mạng chia sẻ ảnh',
+    brief: 'App kiểu Instagram cỡ nhỏ: đăng ảnh, thả tim, bình luận, lướt bảng tin. Người dùng rất chăm thả tim nên lượng ghi lớn.',
+    notes: ['Mỗi lượt thả tim, bình luận là một lệnh ghi.', 'Bảng tin mỗi người một khác, cache chỉ giữ được 80%.'],
+    traffic: { read: 9000, write: 1500, file: 20000, hot: 0.8 },
+    goals: { latency: 70, cost: 1700 },
+    parts: ['cdn', 'lb', 'app', 'cache', 'db', 'replica', 'storage'],
+    hints: ['Dựng lại khung của đề rút gọn link rồi xem khối nào đỏ.', 'Sau cache, database còn nhận 1.800 lượt đọc và 1.500 lượt ghi. Một máy chịu 2.000.', 'Replica phải chép lại cả 1.500 lượt ghi nên không lợi mấy. Chia database thành 2 shard.'],
+    solution: graph('client cdn lb storage app*26 cache db*2', 'client>cdn client>lb cdn>storage lb>app app>cache app>db'),
+    why: 'Khi phần ghi lớn, mỗi replica đã mất 1.500 trong 2.000 sức chỉ để chép lại, còn rất ít chỗ cho việc đọc. Hai shard chia đôi cả đọc lẫn ghi, rẻ hơn mà nhẹ hơn.',
+    followups: [
+      ['Chia shard theo gì?', 'Theo mã người dùng: ảnh, bình luận của một người nằm chung chỗ. Người nổi tiếng có thể làm một shard nóng hơn hẳn, nên số đếm tim của họ thường được cộng dồn ở cache rồi ghi theo đợt.'],
+      ['Bảng tin tạo lúc đăng hay lúc xem?', 'Tạo lúc đăng: chép bài vào bảng tin của từng người theo dõi, xem rất nhanh nhưng người có triệu người theo dõi thì phải chép triệu lần. Tạo lúc xem thì ngược lại. Thực tế dùng cả hai: người thường chép sẵn, người nổi tiếng gộp vào lúc xem.'],
+      ['Ảnh gốc 5 MB có gửi thẳng cho điện thoại không?', 'Không. Khi ảnh tới kho file, một worker tạo sẵn vài cỡ nhỏ. App chọn cỡ hợp với màn hình.'],
+    ],
+  },
+  'san-ve': {
+    title: 'Săn vé hòa nhạc',
+    brief: 'Vé mở bán lúc 20 giờ. Trong 10 phút đầu, người thật và bot cùng lao vào. Người mua chấp nhận thấy "đang xử lý" vài phút.',
+    notes: ['Cao điểm kéo dài 10 phút rồi hết hẳn.', 'Việc ghi còn tồn phải làm xong trong 10 phút sau đó.'],
+    traffic: { read: 3000, write: 5000, bot: 12000, hot: 0.95 },
+    peakMin: 10,
+    goals: { latency: 120, cost: 1650, drain: 10 },
+    parts: ['gateway', 'lb', 'app', 'cache', 'queue', 'worker', 'db'],
+    hints: ['12.000 trong 20.000 request là bot. Chặn chúng trước khi mua thêm máy.', 'Đừng bắt database nuốt 5.000 lượt ghi mỗi giây. Để hàng đợi giữ hộ.', 'Muốn xong trong 10 phút thì worker phải làm ít nhất 2.500 việc mỗi giây, tức 5 worker, và database phải chịu được mức đó.'],
+    solution: graph('client gateway lb app*20 cache queue worker*6 db*2', 'client>gateway gateway>lb lb>app app>cache app>queue queue>worker worker>db app>db'),
+    why: 'Mua đủ database cho đỉnh 5.000 lượt ghi thì cần ít nhất 3 shard và chỉ dùng hết trong 10 phút. Hàng đợi trải lượng ghi đó ra 17 phút, 2 shard là đủ. Gateway 40 đô chặn 12.000 bot, rẻ hơn 24 app server.',
+    followups: [
+      ['Làm sao không bán quá số vé?', 'Worker giữ vé bằng một lệnh UPDATE có điều kiện "vé chưa ai giữ". Lệnh nào đổi được dòng thì thắng. Không dựa vào số vé trong cache để quyết định.'],
+      ['Khách giữ vé rồi không thanh toán?', 'Giữ vé có hạn, ví dụ 5 phút. Hết hạn thì vé tự trở lại. Lúc nhận tiền phải kiểm tra vé còn đang được giữ cho đúng người đó.'],
+      ['Một việc bị giao cho hai worker thì sao?', 'Mỗi yêu cầu mua có một mã riêng, lưu với ràng buộc UNIQUE. Worker thứ hai ghi vào sẽ bị từ chối và bỏ qua.'],
+    ],
+  },
+  'goi-xe': {
+    title: 'Gọi xe giờ tan tầm',
+    brief: 'App gọi xe lúc 17 giờ 30. Ngừng năm phút là hàng nghìn người kẹt lại, nên hỏng bất kỳ máy nào cũng phải chạy tiếp.',
+    notes: ['Máy có thể hỏng: app server, cache, database, replica.', 'Load balancer là dịch vụ thuê, nhà cung cấp lo phần dự phòng.'],
+    traffic: { read: 4000, write: 800, hot: 0.8 },
+    goals: { latency: 140, cost: 1200, survive: true },
+    parts: ['lb', 'app', 'cache', 'db', 'replica'],
+    hints: ['Dựng cho chạy được trước, rồi xem dòng "Khi hỏng một máy" chỉ vào khối nào.', 'Database duy nhất hỏng là mất hết. Có replica thì nó được đôn lên thay.', 'Mất một trong hai cache thì tỉ lệ trúng còn một nửa, 2.400 lượt đọc dồn xuống. Hai replica gánh được phần đó.'],
+    solution: graph('client lb app*12 cache*2 db replica*2', 'client>lb lb>app app>cache app>db app>replica db>replica'),
+    why: 'Thiết kế này dư sức lúc bình thường, và phần dư chính là thứ bạn trả tiền để mua. Hai replica vừa chia bớt lượt đọc khi mất một cache, vừa sẵn sàng thay database khi nó hỏng.',
+    followups: [
+      ['Vị trí tài xế gửi về mỗi 4 giây thì lưu ở đâu?', 'Trong RAM, ví dụ Redis có sẵn kiểu dữ liệu theo tọa độ. Vị trí cũ vài giây là bỏ, không cần ghi từng điểm vào database.'],
+      ['Tìm tài xế gần nhất thế nào cho nhanh?', 'Chia bản đồ thành ô (geohash hoặc H3). Chỉ tìm trong ô của khách và các ô kề bên thay vì tính khoảng cách tới mọi tài xế.'],
+      ['Cả trung tâm dữ liệu mất điện?', 'Đặt máy ở ít nhất hai khu (availability zone) và chép dữ liệu qua lại. Chi phí tăng, nên cần hỏi rõ mức ngừng chấp nhận được trước khi làm.'],
+    ],
+  },
+};
+
+// Lộ trình: học khái niệm nào thì dùng ngay khái niệm đó trong đề cuối chặng.
+export const STAGES = [
+  { title: 'Đo trước khi dựng', text: 'Đổi lời mô tả thành con số, rồi tìm khối yếu nhất.', lessons: ['uoc-luong', 'diem-nghen'], challenge: 'trang-tin' },
+  { title: 'Nhiều máy cùng làm', text: 'Thêm app server và chia việc cho chúng.', lessons: ['them-may', 'load-balancer'], challenge: 'tra-sua' },
+  { title: 'Đỡ phần đọc', text: 'Giữ sẵn câu trả lời để database không phải làm lại.', lessons: ['cache', 'cdn'], challenge: 'rut-gon-link' },
+  { title: 'Khi database không đủ', text: 'Chép ra để đọc, chia ra để ghi.', lessons: ['replica', 'sharding'], challenge: 'chia-se-anh' },
+  { title: 'Sống qua đỉnh tải', text: 'Chặn thứ không đáng, xếp hàng phần còn lại.', lessons: ['hang-doi', 'rate-limit'], challenge: 'san-ve' },
+  { title: 'Hỏng mà vẫn chạy', text: 'Dự phòng, đánh đổi, và cách trình bày với người phỏng vấn.', lessons: ['du-phong', 'nhat-quan', 'phong-van'], challenge: 'goi-xe' },
+];

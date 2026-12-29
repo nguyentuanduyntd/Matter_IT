@@ -1,0 +1,1502 @@
+=== hello
+--- 0
+string ten = "bạn";
+for (int km = 1; km <= 3; km++)
+{
+    Console.WriteLine($"Km {km} - chào {ten}");
+}
+
+=== co-so/bien
+--- 0
+<h2>In ra màn hình</h2><p><code>Console.WriteLine</code> in những gì nằm trong ngoặc rồi xuống dòng. Chữ phải đặt trong dấu nháy kép, số thì không. Mỗi lệnh kết thúc bằng dấu chấm phẩy. Bấm Chạy, rồi sửa code và chạy lại.</p><p>Từ .NET 6, chương trình nhỏ viết thẳng lệnh như thế này. Tài liệu cũ bọc thêm <code>class Program</code> và <code>static void Main</code>, hai cách chạy như nhau.</p>
+--- 1
+Console.WriteLine("Xin chào");
+Console.WriteLine(3 + 4);
+Console.WriteLine("Tổng là " + (3 + 4));
+--- 2
+<h2>Biến là một ô nhớ có tên và có kiểu</h2><p>C# bắt khai báo kiểu trước: <code>int</code> là số nguyên. Dấu <code>=</code> không có nghĩa là "bằng", mà là "gán": tính vế phải rồi cất vào biến bên trái.</p>
+--- 3
+int gia = 25000;
+int soLy = 3;
+int tong = gia * soLy;
+Console.WriteLine("Tổng tiền: " + tong);
+
+gia = 30000;
+Console.WriteLine("Tổng vẫn là: " + tong);
+--- 4
+<p>Đổi <code>gia</code> ở dòng 6 không làm <code>tong</code> đổi theo, vì phép nhân đã tính xong ở dòng 3. Máy không nhớ công thức, chỉ nhớ kết quả.</p><h2>Các phép tính</h2><ul><li><code>+</code> <code>-</code> <code>*</code> như bình thường</li><li><code>/</code> giữa hai số nguyên thì bỏ phần lẻ: <code>17 / 5</code> là 3. Muốn ra 3.4 thì viết <code>17.0 / 5</code></li><li><code>%</code> chia lấy dư: <code>17 % 5</code> là 2</li><li><code>Math.Pow(2, 10)</code> là lũy thừa, kết quả là số thực</li></ul><p>Viết <code>var tong = 5;</code> cũng được: máy tự suy ra kiểu, và kiểu đó không đổi nữa.</p>
+--- t0 start
+int dai = 12, rong = 5;
+--- t0 answer
+int dai = 12, rong = 5;
+Console.WriteLine(dai * rong);
+Console.WriteLine((dai + rong) * 2);
+--- t1 start
+int phut = 200;
+--- t1 answer
+int phut = 200;
+Console.WriteLine($"{phut / 60} {phut % 60}");
+--- t1 hint
+Hai số nguyên chia nhau là đã bỏ phần lẻ, nên số giờ là phut / 60. Đặt $ trước dấu nháy rồi ghi biểu thức trong ngoặc nhọn để in hai số trên một dòng.
+
+=== co-so/nhap
+--- 0
+<h2>Console.ReadLine luôn trả về chuỗi</h2><p>Ô "Dữ liệu nhập" bên dưới thay cho việc gõ phím, mỗi dòng là một lần gõ. Chạy thử và xem kết quả lạ ở dòng đầu.</p>
+--- 1
+string a = Console.ReadLine();
+string b = Console.ReadLine();
+Console.WriteLine(a + b);
+Console.WriteLine(int.Parse(a) + int.Parse(b));
+--- 2
+<p>Cộng hai chuỗi là nối chúng lại, nên "3" + "4" ra "34". Muốn tính toán thì đổi sang số trước bằng <code>int.Parse</code> hoặc <code>double.Parse</code>.</p><h2>Các kiểu hay gặp</h2><ul><li><code>int</code>: số nguyên tới khoảng 2 tỉ, lớn hơn thì dùng <code>long</code></li><li><code>double</code>: số thập phân, như 3.5. Tiền bạc thì dùng <code>decimal</code></li><li><code>string</code>: chuỗi, như "Huế". <code>char</code> là một ký tự, đặt trong nháy đơn</li><li><code>bool</code>: <code>true</code> hoặc <code>false</code></li></ul><h2>Chèn giá trị vào câu</h2><p>Đặt dấu <code>$</code> trước dấu nháy, rồi ghi tên biến trong ngoặc nhọn. <code>:F2</code> nghĩa là làm tròn hai chữ số thập phân.</p>
+--- 3
+string ten = "Lan";
+double diem = 25 / 3.0;
+Console.WriteLine($"{ten} được {diem:F2} điểm");
+--- t0 start
+string a = Console.ReadLine();
+string b = Console.ReadLine();
+--- t0 answer
+int a = int.Parse(Console.ReadLine());
+int b = int.Parse(Console.ReadLine());
+Console.WriteLine(a * b);
+--- t0 hint
+Bọc Console.ReadLine() trong int.Parse() để có số. Chỉ in đúng kết quả, đừng in thêm lời nhắc như "Nhập số:".
+--- t1 start
+double can = double.Parse(Console.ReadLine());
+--- t1 answer
+double can = double.Parse(Console.ReadLine());
+double cao = double.Parse(Console.ReadLine());
+Console.WriteLine($"{can / (cao * cao):F1}");
+--- t1 hint
+Bình phương viết là cao * cao, nhớ đặt trong ngoặc. Làm tròn bằng $"{...:F1}".
+=== co-so/re-nhanh
+--- 0
+<h2>if, else if, else</h2><p>Máy xét điều kiện từ trên xuống và chỉ chạy nhánh đầu tiên đúng. Các lệnh trong cặp <code>{ }</code> là các lệnh thuộc nhánh đó.</p>
+--- 1
+double diem = double.Parse(Console.ReadLine());
+if (diem >= 8)
+{
+    Console.WriteLine("Giỏi");
+}
+else if (diem >= 6.5)
+{
+    Console.WriteLine("Khá");
+}
+else if (diem >= 5)
+{
+    Console.WriteLine("Trung bình");
+}
+else
+{
+    Console.WriteLine("Học lại");
+}
+--- 2
+<p>Vì đã qua nhánh thứ nhất nên tới <code>diem >= 6.5</code> ta biết chắc điểm nhỏ hơn 8, không cần viết lại. Đảo thứ tự các nhánh thì chương trình sai: thử đưa <code>>= 5</code> lên đầu xem.</p><h2>So sánh và kết hợp</h2><ul><li><code>==</code> bằng nhau, <code>!=</code> khác nhau. Một dấu <code>=</code> là gán, hai dấu là so sánh.</li><li><code>&&</code>: cả hai cùng đúng. <code>||</code>: ít nhất một cái đúng. <code>!</code>: đảo lại.</li></ul>
+--- 3
+int tuoi = 20;
+bool coVe = false;
+Console.WriteLine(tuoi >= 18 && coVe);
+Console.WriteLine(tuoi >= 18 || coVe);
+Console.WriteLine(!coVe);
+--- t0 start
+int n = int.Parse(Console.ReadLine());
+--- t0 answer
+int n = int.Parse(Console.ReadLine());
+if (n % 2 == 0)
+{
+    Console.WriteLine("chan");
+}
+else
+{
+    Console.WriteLine("le");
+}
+--- t1 start
+int nam = int.Parse(Console.ReadLine());
+--- t1 answer
+int nam = int.Parse(Console.ReadLine());
+if (nam % 400 == 0 || (nam % 4 == 0 && nam % 100 != 0))
+{
+    Console.WriteLine("nhuan");
+}
+else
+{
+    Console.WriteLine("khong");
+}
+--- t1 hint
+Có hai trường hợp nhuận, nối bằng ||: chia hết 400, hoặc (chia hết 4 và không chia hết 100).
+=== co-so/vong-for
+--- 0
+<h2>Ba phần trong ngoặc</h2><p><code>for (int i = 0; i &lt; 5; i++)</code> đọc là: bắt đầu từ 0, còn nhỏ hơn 5 thì chạy tiếp, mỗi lượt tăng 1. Nó cho 0, 1, 2, 3, 4. Đếm lùi từng 2 thì viết <code>for (int i = 10; i > 0; i -= 2)</code>.</p>
+--- 1
+for (int i = 1; i <= 3; i++)
+{
+    Console.WriteLine("Lần " + i);
+}
+Console.WriteLine("Xong");
+--- 3
+int tong = 0;
+for (int i = 1; i <= 5; i++)
+{
+    tong += i;
+    Console.WriteLine($"i = {i} tong = {tong}");
+}
+Console.WriteLine("Kết quả: " + tong);
+--- 4
+<p>Đặt <code>int tong = 0</code> vào trong vòng lặp là lỗi kinh điển: mỗi vòng nó lại về 0, và ra khỏi vòng lặp thì biến đó không còn. Thử chuyển dòng đó vào trong để xem.</p>
+--- t0 start
+int n = int.Parse(Console.ReadLine());
+--- t0 answer
+int n = int.Parse(Console.ReadLine());
+int tong = 0;
+for (int i = 2; i <= n; i += 2)
+{
+    tong += i;
+}
+Console.WriteLine(tong);
+--- t0 hint
+Bắt đầu từ 2 và mỗi lượt cộng 2 (i += 2) là đi qua đúng các số chẵn. Nhớ dùng <= để lấy cả n.
+--- t1 start
+int n = int.Parse(Console.ReadLine());
+--- t1 answer
+int n = int.Parse(Console.ReadLine());
+for (int i = 1; i <= n; i++)
+{
+    Console.WriteLine(new string('*', i));
+}
+--- t1 hint
+new string('*', 3) tạo chuỗi "***". Hoặc dùng hai vòng lặp lồng nhau, vòng trong in từng dấu sao bằng Console.Write.
+=== co-so/vong-while
+--- 1
+double tien = 100;
+int nam = 0;
+while (tien < 200)
+{
+    tien *= 1.07;
+    nam++;
+}
+Console.WriteLine($"Lãi 7% mỗi năm thì gấp đôi sau {nam} năm");
+--- 2
+<p>Trong thân vòng lặp phải có gì đó làm điều kiện thay đổi. Quên thì vòng lặp chạy mãi. Ở đây máy biên dịch tự dừng sau 20 giây, còn trên máy bạn thì bấm Ctrl+C.</p><h2>break và continue</h2><p><code>break</code> thoát hẳn khỏi vòng lặp. <code>continue</code> bỏ phần còn lại của lượt này và sang lượt sau.</p>
+--- 3
+while (true)
+{
+    string dong = Console.ReadLine();
+    if (dong == "het") break;
+    int x = int.Parse(dong);
+    Console.WriteLine("Bình phương: " + x * x);
+}
+--- t0 start
+int n = int.Parse(Console.ReadLine());
+int tong = 0;
+--- t0 answer
+int n = int.Parse(Console.ReadLine());
+int tong = 0;
+while (n > 0)
+{
+    tong += n % 10;
+    n /= 10;
+}
+Console.WriteLine(tong);
+--- t0 hint
+n % 10 là chữ số cuối, n / 10 là phần còn lại sau khi bỏ chữ số cuối.
+--- t1 start
+int so = int.Parse(Console.ReadLine());
+--- t1 answer
+int so = int.Parse(Console.ReadLine());
+int lon = so;
+while (so != 0)
+{
+    if (so > lon) lon = so;
+    so = int.Parse(Console.ReadLine());
+}
+Console.WriteLine(lon);
+
+=== co-so/danh-sach
+--- 0
+<h2>Vị trí bắt đầu từ 0</h2><p>Danh sách co giãn được trong C# là <code>List&lt;int></code>, trong ngoặc nhọn ghi kiểu phần tử. Danh sách n phần tử có vị trí từ 0 đến n - 1. <code>diem[^1]</code> là phần tử cuối.</p>
+--- 1
+List<int> diem = [7, 9, 4];
+Console.WriteLine($"{diem[0]} {diem[^1]} {diem.Count}");
+diem.Add(10);
+diem[2] = 5;
+Console.WriteLine(string.Join(", ", diem));
+--- 2
+<p>In thẳng <code>diem</code> chỉ ra tên kiểu, nên phải ghép lại bằng <code>string.Join</code>. Còn mảng <code>int[]</code> thì có số phần tử cố định, dùng <code>Length</code> thay cho <code>Count</code>.</p><h2>Đi qua danh sách</h2><p>Cần giá trị thì dùng <code>foreach</code>. Cần cả vị trí thì dùng vòng for đếm.</p>
+--- 3
+List<string> mon = ["Toán", "Lý", "Hóa"];
+foreach (string m in mon)
+{
+    Console.WriteLine(m);
+}
+for (int i = 0; i < mon.Count; i++)
+{
+    Console.WriteLine($"{i} {mon[i]}");
+}
+--- 4
+<h2>Hai tên, một danh sách</h2><p>Gán <code>b = a</code> không chép danh sách, cả hai tên cùng trỏ vào một chỗ. Muốn có bản riêng thì <code>new List&lt;int>(a)</code>.</p>
+--- 5
+List<int> a = [1, 2];
+List<int> b = a;
+b.Add(3);
+Console.WriteLine(string.Join(", ", a));
+--- t0 start
+List<int> so = Console.ReadLine().Split(' ').Select(int.Parse).ToList();
+--- t0 answer
+List<int> so = Console.ReadLine().Split(' ').Select(int.Parse).ToList();
+double tong = 0;
+foreach (int x in so)
+{
+    tong += x;
+}
+Console.WriteLine($"{tong / so.Count:F2}");
+--- t0 hint
+Cộng dồn rồi chia cho so.Count. Khai báo tong là double để phép chia giữ phần lẻ. Dòng có sẵn đã tách và đổi sang số giúp bạn.
+--- t1 start
+string[] so = Console.ReadLine().Split(' ');
+List<string> ketQua = [];
+--- t1 answer
+string[] so = Console.ReadLine().Split(' ');
+List<string> ketQua = [];
+foreach (string x in so)
+{
+    if (!ketQua.Contains(x)) ketQua.Add(x);
+}
+Console.WriteLine(string.Join(" ", ketQua));
+--- t1 hint
+Kiểm tra !ketQua.Contains(x) trước khi thêm. In bằng string.Join(" ", ketQua).
+=== co-so/chuoi
+--- 0
+<h2>Chuỗi giống danh sách ký tự</h2><p>Lấy từng ký tự và cắt đoạn như mảng. Khác ở chỗ chuỗi không sửa được tại chỗ, mọi thao tác đều tạo chuỗi mới.</p>
+--- 1
+string s = "Học lập trình";
+Console.WriteLine($"{s.Length} {s[0]} {s[^1]}");
+Console.WriteLine(s[4..7]);   // từ vị trí 4 tới trước vị trí 7
+Console.WriteLine(new string(s.Reverse().ToArray()));
+foreach (char kyTu in "abc")
+{
+    Console.WriteLine(kyTu);
+}
+--- 2
+<h2>Những phương thức dùng hằng ngày</h2><ul><li><code>Trim()</code> bỏ khoảng trắng hai đầu, <code>ToLower()</code> đổi ra chữ thường</li><li><code>Split(',')</code> cắt thành mảng, <code>string.Join(",", ds)</code> ghép lại</li><li><code>Replace("a", "b")</code> thay thế, <code>s.Contains("an")</code> kiểm tra có chứa không</li></ul>
+--- 3
+string dong = "  Lan, Huy ,Minh ";
+List<string> ten = [];
+foreach (string phan in dong.Split(','))
+{
+    ten.Add(phan.Trim());
+}
+Console.WriteLine(string.Join(" - ", ten));
+--- t0 start
+string s = Console.ReadLine();
+--- t0 answer
+string s = Console.ReadLine().ToLower().Replace(" ", "");
+string nguoc = new string(s.Reverse().ToArray());
+Console.WriteLine(s == nguoc ? "co" : "khong");
+--- t0 hint
+Làm sạch trước bằng ToLower() và Replace(" ", ""), rồi so với bản đảo ngược new string(s.Reverse().ToArray()).
+--- t1 start
+string ten = Console.ReadLine();
+--- t1 answer
+string ten = Console.ReadLine();
+string[] tu = ten.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+for (int i = 0; i < tu.Length; i++)
+{
+    tu[i] = char.ToUpper(tu[i][0]) + tu[i][1..].ToLower();
+}
+Console.WriteLine(string.Join(" ", tu));
+--- t1 hint
+Split(' ', StringSplitOptions.RemoveEmptyEntries) bỏ mọi khoảng trắng thừa. Mỗi từ là char.ToUpper(t[0]) cộng phần còn lại t[1..] viết thường.
+=== co-so/ham
+--- 0
+<h2>Kiểu trả về, tên, tham số</h2><p>Hàm khai báo kiểu của kết quả ở đầu và kiểu của từng tham số. Trong C# tên hàm viết hoa chữ đầu.</p>
+--- 1
+int TienDien(int soKwh)
+{
+    if (soKwh <= 100)
+    {
+        return soKwh * 2000;
+    }
+    return 100 * 2000 + (soKwh - 100) * 2500;
+}
+
+Console.WriteLine(TienDien(80));
+Console.WriteLine(TienDien(150));
+--- 2
+<p>Gặp <code>return</code> là hàm dừng ngay và trả kết quả về nơi gọi. Vì vậy sau <code>if</code> có <code>return</code> thì không cần <code>else</code>.</p><h2>return khác WriteLine</h2><p><code>WriteLine</code> cho người xem, <code>return</code> cho chương trình dùng tiếp. Hàm chỉ in mà không trả về gì thì khai báo kiểu <code>void</code>.</p>
+--- 3
+void CongIn(int a, int b)
+{
+    Console.WriteLine(a + b);
+}
+
+int Cong(int a, int b)
+{
+    return a + b;
+}
+
+CongIn(2, 3);
+int y = Cong(2, 3);
+Console.WriteLine($"y là {y}, dùng tiếp được: {y * 10}");
+--- 4
+<h2>Biến trong hàm sống trong hàm</h2><p>Biến tạo trong hàm biến mất khi hàm kết thúc. Hàm cần gì thì nhận qua tham số.</p><p>Từ bài này trở đi, đề sẽ yêu cầu viết hàm. Bạn không cần gọi <code>ReadLine</code> hay <code>WriteLine</code>, trang sẽ tự gọi hàm của bạn với nhiều giá trị để chấm.</p>
+--- t0 start
+bool LaNguyenTo(int n)
+{
+}
+--- t0 answer
+bool LaNguyenTo(int n)
+{
+    if (n < 2) return false;
+    for (int i = 2; i * i <= n; i++)
+    {
+        if (n % i == 0) return false;
+    }
+    return true;
+}
+--- t0 hint
+Số nhỏ hơn 2 không phải nguyên tố. Thử chia cho các số từ 2 khi i * i <= n, gặp số chia hết thì return false ngay. Hết vòng lặp mới return true.
+--- t1 start
+int DemNguyenAm(string s)
+{
+}
+--- t1 answer
+int DemNguyenAm(string s)
+{
+    int dem = 0;
+    foreach (char c in s.ToLower())
+    {
+        if ("aeiou".Contains(c)) dem++;
+    }
+    return dem;
+}
+--- t1 hint
+Kiểm tra một ký tự có phải nguyên âm: "aeiou".Contains(c).
+=== ky-thuat/chia-nho
+--- 1
+double TrungBinh(int[] diem) => diem.Average();
+
+string XepLoai(double tb)
+{
+    if (tb >= 8) return "Giỏi";
+    if (tb >= 6.5) return "Khá";
+    return "Trung bình";
+}
+
+void InDong(string ten, int[] diem)
+{
+    double tb = TrungBinh(diem);
+    Console.WriteLine($"{ten,-6}{tb,5:F1}  {XepLoai(tb)}");
+}
+
+InDong("Lan", [9, 8, 9]);
+InDong("Huy", [6, 7, 7]);
+InDong("Minh", [5, 6, 4]);
+--- t0 start
+bool CoSo(string s)
+{
+}
+
+bool CoHoa(string s)
+{
+}
+
+bool MatKhauManh(string s)
+{
+}
+--- t0 answer
+bool CoSo(string s)
+{
+    foreach (char c in s) if (char.IsDigit(c)) return true;
+    return false;
+}
+
+bool CoHoa(string s)
+{
+    foreach (char c in s) if (char.IsUpper(c)) return true;
+    return false;
+}
+
+bool MatKhauManh(string s)
+{
+    return s.Length >= 8 && CoSo(s) && CoHoa(s);
+}
+--- t0 hint
+char.IsDigit(c) kiểm tra chữ số, char.IsUpper(c) kiểm tra chữ hoa. Lặp qua từng ký tự, gặp là return true. Quen rồi thì s.Any(char.IsDigit) gọn hơn.
+
+=== ky-thuat/tu-dien
+--- 1
+Dictionary<string, int> gia = new()
+{
+    ["tra sua"] = 35000,
+    ["ca phe"] = 25000,
+};
+gia["nuoc cam"] = 30000;
+Console.WriteLine(gia["ca phe"]);
+Console.WriteLine(gia.GetValueOrDefault("sinh to", 0));
+foreach (var (mon, tien) in gia)
+{
+    Console.WriteLine($"{mon} {tien}");
+}
+--- 2
+<p><code>gia["sinh to"]</code> sẽ báo lỗi vì không có khóa đó, còn <code>GetValueOrDefault</code> cho phép đặt giá trị thay thế. Hỏi có hay không thì dùng <code>gia.ContainsKey("sinh to")</code>.</p><h2>Khuôn đếm</h2><p>Đếm số lần xuất hiện là bài gặp đi gặp lại. Nhớ khuôn này:</p>
+--- 3
+Dictionary<char, int> dem = new();
+foreach (char c in "banana")
+{
+    dem[c] = dem.GetValueOrDefault(c) + 1;
+}
+foreach (var (c, so) in dem)
+{
+    Console.WriteLine($"{c}: {so}");
+}
+--- 4
+<h2>HashSet: chỉ quan tâm có hay không</h2><p><code>HashSet</code> không có phần tử trùng, và <code>Contains</code> trả lời gần như tức thì dù có triệu phần tử. Với <code>List</code>, máy phải dò từng cái.</p>
+--- 5
+HashSet<string> lopA = ["Lan", "Huy", "Minh"];
+HashSet<string> lopB = ["Huy", "An"];
+Console.WriteLine(string.Join(", ", lopA.Intersect(lopB)));   // có ở cả hai
+Console.WriteLine(lopA.Union(lopB).Count());                  // gộp lại
+Console.WriteLine(lopB.Contains("Lan"));
+--- t0 start
+Dictionary<string, int> DemTu(string cau)
+{
+    Dictionary<string, int> dem = new();
+
+    return dem;
+}
+--- t0 answer
+Dictionary<string, int> DemTu(string cau)
+{
+    Dictionary<string, int> dem = new();
+    foreach (string tu in cau.ToLower().Split(' ', StringSplitOptions.RemoveEmptyEntries))
+    {
+        dem[tu] = dem.GetValueOrDefault(tu) + 1;
+    }
+    return dem;
+}
+--- t0 hint
+Dùng khuôn đếm ở trên, lặp trên cau.ToLower().Split(' ', StringSplitOptions.RemoveEmptyEntries).
+--- t1 start
+bool HaiSo(int[] ds, int dich)
+{
+    HashSet<int> daGap = [];
+}
+--- t1 answer
+bool HaiSo(int[] ds, int dich)
+{
+    HashSet<int> daGap = [];
+    foreach (int x in ds)
+    {
+        if (daGap.Contains(dich - x)) return true;
+        daGap.Add(x);
+    }
+    return false;
+}
+
+=== ky-thuat/mang-hai-chieu
+--- lead
+Bàn cờ, ảnh, bảng điểm đều có hàng và cột. Ta biểu diễn chúng bằng mảng chứa mảng.
+--- 0
+<h2>Hàng trước, cột sau</h2><p><code>a[i][j]</code> là hàng i, cột j. <code>a.Length</code> là số hàng, <code>a[0].Length</code> là số cột.</p>
+--- 1
+int[][] a = [
+    [1, 2, 3],
+    [4, 5, 6],
+];
+Console.WriteLine(a[1][2]);
+foreach (int[] hang in a)
+{
+    Console.WriteLine("Tổng hàng: " + hang.Sum());
+}
+for (int j = 0; j < a[0].Length; j++)
+{
+    int tong = 0;
+    for (int i = 0; i < a.Length; i++) tong += a[i][j];
+    Console.WriteLine($"Cột {j} tổng {tong}");
+}
+--- 2
+<h2>Bẫy khi tạo bảng trống</h2><p><code>new int[2][]</code> chỉ tạo chỗ cho 2 hàng, bản thân mỗi hàng vẫn là <code>null</code>. Phải tạo từng hàng, nếu không sẽ gặp <code>NullReferenceException</code>.</p><p>C# còn có <code>int[,]</code>: bảng chữ nhật thật sự, viết <code>a[i, j]</code>, tạo bằng <code>new int[2, 3]</code> là xong. Ở đây dùng <code>int[][]</code> vì dễ lấy ra từng hàng.</p>
+--- 3
+int[][] bang = new int[2][];
+for (int i = 0; i < bang.Length; i++)
+{
+    bang[i] = new int[3];
+}
+bang[0][0] = 9;
+foreach (int[] hang in bang)
+{
+    Console.WriteLine(string.Join(" ", hang));
+}
+--- t0 start
+int[][] ChuyenVi(int[][] a)
+{
+}
+--- t0 answer
+int[][] ChuyenVi(int[][] a)
+{
+    int[][] kq = new int[a[0].Length][];
+    for (int j = 0; j < kq.Length; j++)
+    {
+        kq[j] = new int[a.Length];
+        for (int i = 0; i < a.Length; i++) kq[j][i] = a[i][j];
+    }
+    return kq;
+}
+--- t0 hint
+Bảng kết quả có a[0].Length hàng, mỗi hàng có a.Length ô. Ô kq[j][i] lấy từ a[i][j].
+--- t1 start
+int DemMin(int[][] b, int h, int c)
+{
+}
+--- t1 answer
+int DemMin(int[][] b, int h, int c)
+{
+    int dem = 0;
+    for (int i = h - 1; i <= h + 1; i++)
+    {
+        for (int j = c - 1; j <= c + 1; j++)
+        {
+            bool giua = i == h && j == c;
+            if (!giua && i >= 0 && i < b.Length && j >= 0 && j < b[0].Length) dem += b[i][j];
+        }
+    }
+    return dem;
+}
+--- t1 hint
+Lặp i từ h - 1 tới h + 1 và j từ c - 1 tới c + 1. Bỏ ô chính giữa và ô nằm ngoài bảng: phải kiểm tra trước khi đọc b[i][j], nếu không sẽ báo lỗi.
+
+=== ky-thuat/de-quy
+--- 1
+int GiaiThua(int n, int muc = 0)
+{
+    string le = new string(' ', muc * 2);
+    Console.WriteLine($"{le}GiaiThua({n})");
+    if (n == 0) return 1;
+    int ketQua = n * GiaiThua(n - 1, muc + 1);
+    Console.WriteLine($"{le}-> {ketQua}");
+    return ketQua;
+}
+
+GiaiThua(4);
+--- 2
+<p>Các lời gọi xếp chồng lên nhau: lời gọi ngoài phải đợi lời gọi trong xong. Chồng này chỉ có vài MB, đầy thì gặp <code>StackOverflow</code> và chương trình sập luôn, <code>catch</code> không đỡ được.</p>
+--- 4
+int goi = 0;
+int Fib(int n)
+{
+    goi++;
+    return n < 2 ? n : Fib(n - 1) + Fib(n - 2);
+}
+Console.WriteLine($"{Fib(20)} sau {goi} lần gọi");
+
+Dictionary<int, int> nho = new();
+int Fib2(int n)
+{
+    if (n < 2) return n;
+    if (!nho.ContainsKey(n)) nho[n] = Fib2(n - 1) + Fib2(n - 2);
+    return nho[n];
+}
+Console.WriteLine($"{Fib2(20)} chỉ tính {nho.Count} lần");
+--- t0 start
+List<int> DemNguoc(int n)
+{
+}
+--- t0 answer
+List<int> DemNguoc(int n)
+{
+    if (n == 0) return [0];
+    return [n, .. DemNguoc(n - 1)];
+}
+--- t0 hint
+Khi n là 0 thì trả về [0]. Còn lại là [n, .. kết quả của n - 1]. Hai dấu chấm nghĩa là trải các phần tử của danh sách kia ra.
+--- t1 ask
+Danh sách có thể chứa danh sách con, lồng bao nhiêu lớp cũng được. Mỗi phần tử của <code>object[]</code> hoặc là <code>int</code>, hoặc là một <code>object[]</code> khác. Viết hàm <code>TongLong(ds)</code> trả về tổng mọi số.
+--- t1 start
+int TongLong(object[] ds)
+{
+    int tong = 0;
+    foreach (object x in ds)
+    {
+    }
+    return tong;
+}
+--- t1 answer
+int TongLong(object[] ds)
+{
+    int tong = 0;
+    foreach (object x in ds)
+    {
+        if (x is object[] con) tong += TongLong(con);
+        else tong += (int)x;
+    }
+    return tong;
+}
+--- t1 hint
+Viết if (x is object[] con) để vừa hỏi vừa lấy ra danh sách con, rồi gọi lại TongLong(con). Còn lại thì đổi sang số bằng (int)x.
+--- t1 tests
+TongLong(new object[] { 1, new object[] { 2, 3 }, new object[] { new object[] { 4 }, 5 } }) => 15
+TongLong(new object[] { }) => 0
+TongLong(new object[] { new object[] { new object[] { 7 } } }) => 7
+=== ky-thuat/ngoai-le
+--- 0
+<h2>try và catch</h2>
+--- 1
+int? DocTuoi(string s)
+{
+    try
+    {
+        int tuoi = int.Parse(s);
+        return tuoi is >= 0 and <= 150 ? tuoi : null;
+    }
+    catch (FormatException)
+    {
+        return null;
+    }
+}
+
+foreach (string s in new[] { "20", "hai mươi", "-5" })
+{
+    Console.WriteLine($"{s} -> {DocTuoi(s)?.ToString() ?? "không hợp lệ"}");
+}
+--- 2
+<p>Chỉ bắt đúng loại lỗi mình biết cách xử lý. Viết <code>catch { }</code> trống sẽ nuốt luôn cả những lỗi bạn không ngờ tới, và bạn sẽ mất cả buổi tìm. Riêng việc đổi chuỗi sang số, C# có <code>int.TryParse</code> trả về đúng hay sai, không cần <code>try</code>.</p><h2>Tự báo lỗi bằng throw</h2><p>Hàm nhận dữ liệu vô lý thì báo ngay tại chỗ. Trả về một con số sai rồi để chỗ khác hỏng thì khó tìm hơn nhiều.</p>
+--- 3
+int ChiaTien(int tong, int soNguoi)
+{
+    if (soNguoi <= 0)
+    {
+        throw new ArgumentException("số người phải lớn hơn 0");
+    }
+    return tong / soNguoi;
+}
+
+try
+{
+    Console.WriteLine(ChiaTien(300000, 0));
+}
+catch (ArgumentException e)
+{
+    Console.WriteLine("Không chia được: " + e.Message);
+}
+--- t0 start
+int TongHopLe(string[] ds)
+{
+}
+--- t0 answer
+int TongHopLe(string[] ds)
+{
+    int tong = 0;
+    foreach (string s in ds)
+    {
+        if (int.TryParse(s, out int n)) tong += n;
+    }
+    return tong;
+}
+--- t0 hint
+if (int.TryParse(s, out int n)) đúng khi s là số nguyên, và cất số đó vào n. Dùng try với int.Parse cũng được, nhưng phải đặt try bên trong vòng lặp.
+--- t1 ask
+Viết hàm <code>RutTien(soDu, soTien)</code> trả về số dư mới. Báo <code>ArgumentException</code> nếu số tiền không lớn hơn 0 hoặc vượt quá số dư.
+--- t1 start
+int RutTien(int soDu, int soTien)
+{
+}
+--- t1 answer
+int RutTien(int soDu, int soTien)
+{
+    if (soTien <= 0) throw new ArgumentException("số tiền phải lớn hơn 0");
+    if (soTien > soDu) throw new ArgumentException("không đủ số dư");
+    return soDu - soTien;
+}
+--- t1 hint
+Kiểm tra hai điều kiện sai trước bằng if và throw new ArgumentException("..."), rồi mới return.
+=== ky-thuat/go-loi
+--- 0
+<h2>Đọc dòng đầu của thông báo lỗi</h2><p>Dòng đầu cho biết loại lỗi và lý do. Các dòng dưới chỉ đường đi, tới dòng code nào thì hỏng. Chạy thử đoạn này:</p>
+--- 1
+int TrungBinh(int[] ds)
+{
+    return ds.Sum() / ds.Length;
+}
+
+Console.WriteLine(TrungBinh([8, 9]));
+Console.WriteLine(TrungBinh([]));
+--- 2
+<p>Lỗi hiện ở dòng 3, nhưng dòng 3 không sai. Nguyên nhân là mảng rỗng ở dòng 7. Nơi phát lỗi và nơi gây lỗi thường khác nhau.</p>
+--- 4
+int LonNhat(int[] ds)
+{
+    int lon = ds[0];
+    foreach (int x in ds)
+    {
+        if (x > lon) lon = x;
+    }
+    return lon;
+}
+
+void PhaiBang(int co, int can)
+{
+    if (co != can) throw new Exception($"cần {can}, có {co}");
+}
+
+PhaiBang(LonNhat([3, 9, 4]), 9);
+PhaiBang(LonNhat([-5, -2]), -2);
+PhaiBang(LonNhat([7]), 7);
+Console.WriteLine("Mọi phép thử đều đạt");
+--- t0 start
+int Tim(int[] ds, int x)
+{
+    for (int i = 0; i < ds.Length; i++)
+    {
+        if (ds[i] == x)
+        {
+            return i;
+        }
+        else
+        {
+            return -1;
+        }
+    }
+    return -1;
+}
+--- t0 answer
+int Tim(int[] ds, int x)
+{
+    for (int i = 0; i < ds.Length; i++)
+    {
+        if (ds[i] == x) return i;
+    }
+    return -1;
+}
+--- t1 start
+List<int> BoAm(List<int> ds)
+{
+    for (int i = 0; i < ds.Count; i++)
+    {
+        if (ds[i] < 0)
+        {
+            ds.RemoveAt(i);
+        }
+    }
+    return ds;
+}
+--- t1 answer
+List<int> BoAm(List<int> ds)
+{
+    List<int> kq = [];
+    foreach (int x in ds)
+    {
+        if (x >= 0) kq.Add(x);
+    }
+    return kq;
+}
+
+=== huong-doi-tuong/lop
+--- 1
+SinhVien a = new("Lan", 8);
+SinhVien b = new("Huy", 4);
+Console.WriteLine($"{a.Ten} {a.Dau()}");
+Console.WriteLine($"{b.Ten} {b.Dau()}");
+
+class SinhVien
+{
+    public string Ten { get; }
+    public double Diem { get; set; }
+
+    public SinhVien(string ten, double diem)
+    {
+        Ten = ten;
+        Diem = diem;
+    }
+
+    public bool Dau() => Diem >= 5;
+}
+--- 2
+<ul><li>Hàm cùng tên với lớp là <b>hàm tạo</b>, chạy khi gọi <code>new</code>, dùng để đặt giá trị ban đầu.</li><li><code>Ten { get; }</code> là thuộc tính: ngoài lớp đọc được, chỉ hàm tạo mới gán được. Thêm <code>set</code> thì ai cũng gán được.</li><li><code>this</code> là chính đối tượng đang được gọi, thường không cần viết.</li><li>Trong tệp viết lệnh trực tiếp như thế này, các lớp phải nằm <b>dưới</b> các lệnh.</li></ul><h2>In cho dễ đọc</h2><p>Viết lại <code>ToString</code> thì khi in ra sẽ thấy nội dung thay vì tên lớp.</p>
+--- 3
+Diem a = new(1, 2), b = new(3, 4);
+Console.WriteLine($"{a} {b}");
+
+class Diem(int x, int y)   // cách viết gọn: tham số ghi ngay sau tên lớp
+{
+    public override string ToString() => $"({x}, {y})";
+}
+--- t0 start
+class HinhChuNhat
+{
+    int dai, rong;
+
+    public HinhChuNhat(int dai, int rong)
+    {
+        this.dai = dai;
+        this.rong = rong;
+    }
+
+}
+--- t0 answer
+class HinhChuNhat
+{
+    int dai, rong;
+
+    public HinhChuNhat(int dai, int rong)
+    {
+        this.dai = dai;
+        this.rong = rong;
+    }
+
+    public int DienTich() => dai * rong;
+
+    public bool LaVuong() => dai == rong;
+}
+--- t0 hint
+Hàm tạo đã có sẵn. Thêm hai phương thức, nhớ ghi public để bên ngoài gọi được.
+=== huong-doi-tuong/dong-goi
+--- 1
+TaiKhoan tk = new();
+tk.Nap(500);
+Console.WriteLine(tk.SoDu);
+try
+{
+    tk.Nap(-100);
+}
+catch (ArgumentException e)
+{
+    Console.WriteLine("Từ chối: " + e.Message);
+}
+
+class TaiKhoan
+{
+    public int SoDu { get; private set; }   // ai cũng đọc được, chỉ lớp này sửa được
+
+    public void Nap(int tien)
+    {
+        if (tien <= 0) throw new ArgumentException("số tiền phải lớn hơn 0");
+        SoDu += tien;
+    }
+}
+--- 3
+<h2>private cấm thật sự</h2><p>Viết <code>tk.SoDu = -5</code> ở ngoài lớp thì chương trình không biên dịch được. Lỗi hiện ra trước khi chạy, rẻ hơn nhiều so với lỗi hiện ra khi khách đang dùng. Thành viên không ghi gì thì C# coi là <code>private</code>.</p>
+--- t0 ask
+Viết lớp <code>GioHang</code> có <code>Them(ten, gia, soLuong)</code> và <code>Tong()</code>. Thêm trùng tên thì cộng dồn số lượng. Báo <code>ArgumentException</code> nếu số lượng nhỏ hơn 1.
+--- t0 start
+class GioHang
+{
+    Dictionary<string, (int gia, int soLuong)> mon = new();
+
+}
+--- t0 answer
+class GioHang
+{
+    Dictionary<string, (int gia, int soLuong)> mon = new();
+
+    public void Them(string ten, int gia, int soLuong)
+    {
+        if (soLuong < 1) throw new ArgumentException("số lượng phải từ 1");
+        int cu = mon.TryGetValue(ten, out var m) ? m.soLuong : 0;
+        mon[ten] = (gia, cu + soLuong);
+    }
+
+    public int Tong() => mon.Values.Sum(m => m.gia * m.soLuong);
+}
+--- t0 hint
+Lấy số lượng cũ bằng mon.TryGetValue(ten, out var m), không có thì coi là 0. Rồi gán lại mon[ten] = (gia, số lượng mới).
+
+=== huong-doi-tuong/ke-thua
+--- 1
+List<NhanVien> ds = [new NhanVien("Lan", 10), new BanHang("Huy", 8, 100)];
+foreach (NhanVien nv in ds)
+{
+    Console.WriteLine($"{nv.Ten} {nv.Luong()}");
+}
+
+class NhanVien(string ten, double luongCb)
+{
+    public string Ten => ten;
+    public virtual double Luong() => luongCb;
+}
+
+class BanHang(string ten, double luongCb, double doanhSo) : NhanVien(ten, luongCb)
+{
+    public override double Luong() => base.Luong() + doanhSo * 0.05;
+}
+--- 2
+<p>Vòng lặp chỉ gọi <code>nv.Luong()</code>, mỗi đối tượng tự biết cách tính. Đó là đa hình. Thêm loại nhân viên thứ ba thì không phải sửa vòng lặp.</p><h2>virtual và override đi thành cặp</h2><p>Lớp cha ghi <code>virtual</code> để cho phép viết lại, lớp con ghi <code>override</code> khi viết lại. Thiếu <code>override</code>, C# chỉ cảnh báo rồi vẫn gọi bản của lớp cha.</p><h2>So với một chuỗi if</h2><p>Nếu viết <code>if (loai == "ban_hang")</code> ở khắp nơi thì mỗi lần thêm loại mới phải đi sửa tất cả. Quên một chỗ là có lỗi.</p><h2>Khi nào đừng kế thừa</h2><p>Chỉ kế thừa khi câu "A <b>là một</b> B" đúng. Nhân viên bán hàng là một nhân viên: đúng. Xe hơi là một động cơ: sai, xe hơi <b>có</b> động cơ. Trường hợp "có" thì để đối tượng kia làm thuộc tính.</p>
+--- t0 start
+double TongDienTich(List<Hinh> ds)
+{
+}
+
+class Hinh
+{
+    public virtual double DienTich() => 0;
+}
+
+class Vuong : Hinh
+{
+}
+--- t0 answer
+double TongDienTich(List<Hinh> ds)
+{
+    double tong = 0;
+    foreach (Hinh h in ds) tong += h.DienTich();
+    return tong;
+}
+
+class Hinh
+{
+    public virtual double DienTich() => 0;
+}
+
+class Vuong(double canh) : Hinh
+{
+    public override double DienTich() => canh * canh;
+}
+
+class Tron(double r) : Hinh
+{
+    public override double DienTich() => 3.14 * r * r;
+}
+--- t0 hint
+Mỗi lớp con có hàm tạo riêng và viết lại DienTich kèm chữ override. Hàm tổng chỉ cần gọi h.DienTich() cho từng hình. Giữ hàm ở trên, các lớp ở dưới.
+
+=== huong-doi-tuong/thiet-ke-lop
+--- 1
+IKhuyenMai[] cacKieu = [null, new GiamPhanTram(20), new GiamTien(30)];
+foreach (IKhuyenMai km in cacKieu)
+{
+    Console.WriteLine(new DonHang(100, km).PhaiTra());
+}
+
+interface IKhuyenMai   // hợp đồng: ai cũng phải có ApDung
+{
+    double ApDung(double tien);
+}
+
+class GiamPhanTram(double phanTram) : IKhuyenMai
+{
+    public double ApDung(double tien) => tien * (100 - phanTram) / 100;
+}
+
+class GiamTien(double soTien) : IKhuyenMai
+{
+    public double ApDung(double tien) => Math.Max(0, tien - soTien);
+}
+
+class DonHang(double tien, IKhuyenMai khuyenMai = null)
+{
+    public double PhaiTra() => khuyenMai?.ApDung(tien) ?? tien;
+}
+--- t0 start
+class ThuVien
+{
+    Dictionary<string, string> sach = new();   // tên sách -> người đang mượn, null là còn trên kệ
+
+}
+--- t0 answer
+class ThuVien
+{
+    Dictionary<string, string> sach = new();
+
+    public void ThemSach(string ten) => sach.TryAdd(ten, null);
+
+    public bool Muon(string ten, string nguoi)
+    {
+        if (!sach.ContainsKey(ten) || sach[ten] != null) return false;
+        sach[ten] = nguoi;
+        return true;
+    }
+
+    public void Tra(string ten)
+    {
+        if (sach.ContainsKey(ten)) sach[ten] = null;
+    }
+
+    public List<string> DangMuon(string nguoi)
+    {
+        return sach.Where(s => s.Value == nguoi).Select(s => s.Key).Order().ToList();
+    }
+}
+--- t0 hint
+Một Dictionary là đủ: khóa là tên sách, giá trị là người mượn hoặc null. Mượn được khi có khóa và giá trị đang là null. Danh sách thì sắp bằng Order() hoặc Sort().
+
+=== giai-thuat/do-phuc-tap
+--- 1
+int MotVong(int n)
+{
+    int buoc = 0;
+    for (int i = 0; i < n; i++) buoc++;
+    return buoc;
+}
+
+int HaiVong(int n)
+{
+    int buoc = 0;
+    for (int i = 0; i < n; i++)
+    {
+        for (int j = 0; j < n; j++) buoc++;
+    }
+    return buoc;
+}
+
+int ChiaDoi(int n)
+{
+    int buoc = 0;
+    while (n > 1)
+    {
+        n /= 2;
+        buoc++;
+    }
+    return buoc;
+}
+
+foreach (int n in new[] { 100, 200, 400 })
+{
+    Console.WriteLine($"{n} {MotVong(n)} {HaiVong(n)} {ChiaDoi(n)}");
+}
+--- 3
+<h2>Vòng lặp ẩn</h2><p><code>danhSach.Contains(x)</code> trông như một bước nhưng máy phải dò từng phần tử, tức O(n). Đặt nó trong vòng lặp thành O(n²). Đổi <code>List</code> sang <code>HashSet</code> thì còn O(n).</p>
+--- t0 start
+bool CoTrung(int[] ds)
+{
+    for (int i = 0; i < ds.Length; i++)
+    {
+        for (int j = i + 1; j < ds.Length; j++)
+        {
+            if (ds[i] == ds[j]) return true;
+        }
+    }
+    return false;
+}
+--- t0 answer
+bool CoTrung(int[] ds)
+{
+    return new HashSet<int>(ds).Count != ds.Length;
+}
+--- t0 hint
+HashSet tự bỏ phần tử trùng. Tạo new HashSet<int>(ds), nếu có trùng thì Count của nó sẽ nhỏ hơn ds.Length.
+--- t0 tests
+CoTrung([1, 2, 3, 2]) => true
+CoTrung([]) => false
+CoTrung(Enumerable.Range(0, 400000).ToArray()) => false
+=== giai-thuat/tim-kiem
+--- 1
+int Tim(int[] ds, int x)
+{
+    int trai = 0, phai = ds.Length - 1;
+    while (trai <= phai)
+    {
+        int giua = (trai + phai) / 2;
+        Console.WriteLine($"Xét đoạn {string.Join(" ", ds[trai..(phai + 1)])}, giữa là {ds[giua]}");
+        if (ds[giua] == x) return giua;
+        if (ds[giua] < x) trai = giua + 1;
+        else phai = giua - 1;
+    }
+    return -1;
+}
+
+Console.WriteLine(Tim([2, 5, 8, 12, 16, 23, 38, 56], 23));
+--- t0 ask
+Viết hàm <code>ViTriDau(ds, x)</code> trả về vị trí đầu tiên có giá trị lớn hơn hoặc bằng x trong mảng tăng dần. Không có thì trả về <code>ds.Length</code>.
+--- t0 start
+int ViTriDau(int[] ds, int x)
+{
+    int trai = 0, phai = ds.Length;
+
+}
+--- t0 answer
+int ViTriDau(int[] ds, int x)
+{
+    int trai = 0, phai = ds.Length;
+    while (trai < phai)
+    {
+        int giua = (trai + phai) / 2;
+        if (ds[giua] < x) trai = giua + 1;
+        else phai = giua;
+    }
+    return trai;
+}
+
+=== giai-thuat/sap-xep
+--- 1
+int[] ChonDan(int[] goc)
+{
+    int[] a = goc.ToArray();
+    for (int i = 0; i < a.Length; i++)
+    {
+        int nho = i;
+        for (int j = i + 1; j < a.Length; j++)
+        {
+            if (a[j] < a[nho]) nho = j;
+        }
+        (a[i], a[nho]) = (a[nho], a[i]);
+        Console.WriteLine(string.Join(" ", a));
+    }
+    return a;
+}
+
+ChonDan([5, 2, 9, 1]);
+--- 2
+<h2>Trộn: chia đôi, sắp từng nửa, ghép lại, O(n log n)</h2><p>Ghép hai mảng đã sắp xếp chỉ cần một lượt: so hai phần tử đầu, lấy cái nhỏ hơn. Chia đôi thì có log n tầng, mỗi tầng ghép hết n phần tử.</p><h2>Dùng hàm có sẵn cho đúng</h2><p><code>Array.Sort(a)</code> và <code>ds.Sort()</code> sửa tại chỗ. <code>a.OrderBy(...)</code> cho ra dãy mới, trong ngoặc là so theo gì, nối thêm <code>ThenBy</code> cho tiêu chí thứ hai.</p>
+--- 3
+var sv = new[] { ("Lan", 8), ("Huy", 9), ("An", 8) };
+Console.WriteLine(string.Join(" ", sv.OrderByDescending(s => s.Item2)));
+Console.WriteLine(string.Join(" ", sv.OrderByDescending(s => s.Item2).ThenBy(s => s.Item1)));
+--- 4
+<p>Dòng đầu: Lan vẫn đứng trước An vì cùng 8 điểm và giữ thứ tự cũ. Tính chất đó gọi là ổn định: <code>OrderBy</code> có, còn <code>Sort</code> thì không hứa. Dòng sau: bằng điểm thì xếp theo tên.</p>
+--- t0 ask
+Viết hàm <code>Tron(a, b)</code> ghép hai mảng tăng dần thành một mảng tăng dần. Không dùng <code>Sort</code> hay <code>OrderBy</code>.
+--- t0 start
+int[] Tron(int[] a, int[] b)
+{
+    int[] kq = new int[a.Length + b.Length];
+    int i = 0, j = 0;
+
+}
+--- t0 answer
+int[] Tron(int[] a, int[] b)
+{
+    int[] kq = new int[a.Length + b.Length];
+    int i = 0, j = 0;
+    for (int k = 0; k < kq.Length; k++)
+    {
+        bool layA = j == b.Length || (i < a.Length && a[i] <= b[j]);
+        kq[k] = layA ? a[i++] : b[j++];
+    }
+    return kq;
+}
+--- t0 hint
+Mỗi lượt lấy một phần tử. Lấy từ a khi b đã hết, hoặc khi a còn và a[i] <= b[j]. Còn lại lấy từ b.
+--- t1 start
+int[] Tron(int[] a, int[] b)
+{
+}
+
+int[] SapXep(int[] a)
+{
+}
+--- t1 answer
+int[] Tron(int[] a, int[] b)
+{
+    int[] kq = new int[a.Length + b.Length];
+    int i = 0, j = 0;
+    for (int k = 0; k < kq.Length; k++)
+    {
+        bool layA = j == b.Length || (i < a.Length && a[i] <= b[j]);
+        kq[k] = layA ? a[i++] : b[j++];
+    }
+    return kq;
+}
+
+int[] SapXep(int[] a)
+{
+    if (a.Length <= 1) return a;
+    int giua = a.Length / 2;
+    return Tron(SapXep(a[..giua]), SapXep(a[giua..]));
+}
+--- t1 hint
+Điều kiện dừng: mảng có 0 hoặc 1 phần tử. Còn lại thì cắt đôi bằng a[..giua] và a[giua..], sắp hai nửa bằng đệ quy rồi trộn.
+--- t1 tests
+SapXep([5, 2, 9, 1, 5]) => [1, 2, 5, 5, 9]
+SapXep([]) => []
+SapXep(Enumerable.Range(0, 3000).Reverse().ToArray()).SequenceEqual(Enumerable.Range(0, 3000)) => true
+=== giai-thuat/ngan-xep
+--- 0
+<h2>Ngăn xếp (stack): vào sau ra trước</h2><p>Nút Hoàn tác, nút Quay lại của trình duyệt, và cả lời gọi hàm đều là ngăn xếp. C# có sẵn <code>Stack&lt;T></code>: <code>Push</code> để đặt lên, <code>Pop</code> để lấy ra, <code>Peek</code> để xem mà không lấy.</p>
+--- 1
+Stack<string> lichSu = new();
+foreach (string trang in new[] { "trang chủ", "sản phẩm", "giỏ hàng" })
+{
+    lichSu.Push(trang);
+}
+Console.WriteLine("Quay lại từ " + lichSu.Pop());
+Console.WriteLine("Đang ở " + lichSu.Peek());
+--- 2
+<h2>Hàng đợi (queue): vào trước ra trước</h2><p>Dùng <code>Queue&lt;T></code>: <code>Enqueue</code> vào cuối, <code>Dequeue</code> lấy người đầu. Đừng dùng <code>ds.RemoveAt(0)</code>: mỗi lần lấy phần tử đầu, danh sách phải dồn hết phần sau lên, tốn O(n).</p>
+--- 3
+Queue<string> hang = new(["Lan", "Huy"]);
+hang.Enqueue("An");
+Console.WriteLine(hang.Dequeue() + " được phục vụ");
+Console.WriteLine(string.Join(", ", hang));
+--- t0 start
+bool NgoacDung(string s)
+{
+    Dictionary<char, char> cap = new() { [')'] = '(', [']'] = '[', ['}'] = '{' };
+    Stack<char> chong = new();
+
+}
+--- t0 answer
+bool NgoacDung(string s)
+{
+    Dictionary<char, char> cap = new() { [')'] = '(', [']'] = '[', ['}'] = '{' };
+    Stack<char> chong = new();
+    foreach (char c in s)
+    {
+        if ("([{".Contains(c)) chong.Push(c);
+        else if (cap.ContainsKey(c) && (chong.Count == 0 || chong.Pop() != cap[c])) return false;
+    }
+    return chong.Count == 0;
+}
+
+=== giai-thuat/lien-ket
+--- 1
+Nut dau = new(1, new(2, new(3)));
+string dong = "";
+for (Nut n = dau; n != null; n = n.Sau)
+{
+    dong += n.GiaTri + " -> ";
+}
+Console.WriteLine(dong + "hết");
+
+// chèn 9 vào sau nút đầu: chỉ đổi hai mũi tên
+dau.Sau = new(9, dau.Sau);
+Console.WriteLine($"{dau.Sau.GiaTri} {dau.Sau.Sau.GiaTri}");
+
+class Nut(int giaTri, Nut sau = null)
+{
+    public int GiaTri = giaTri;
+    public Nut Sau = sau;
+}
+--- t0 start
+Nut DaoNguoc(Nut dau)
+{
+    Nut truoc = null;
+
+}
+
+Nut Tao(int[] ds)
+{
+    Nut dau = null;
+    foreach (int x in ds.Reverse()) dau = new(x, dau);
+    return dau;
+}
+
+List<int> LietKe(Nut dau)
+{
+    List<int> kq = [];
+    for (; dau != null; dau = dau.Sau) kq.Add(dau.GiaTri);
+    return kq;
+}
+
+class Nut(int giaTri, Nut sau = null)
+{
+    public int GiaTri = giaTri;
+    public Nut Sau = sau;
+}
+--- t0 answer
+Nut DaoNguoc(Nut dau)
+{
+    Nut truoc = null;
+    while (dau != null)
+    {
+        Nut ke = dau.Sau;
+        dau.Sau = truoc;
+        truoc = dau;
+        dau = ke;
+    }
+    return truoc;
+}
+
+Nut Tao(int[] ds)
+{
+    Nut dau = null;
+    foreach (int x in ds.Reverse()) dau = new(x, dau);
+    return dau;
+}
+
+List<int> LietKe(Nut dau)
+{
+    List<int> kq = [];
+    for (; dau != null; dau = dau.Sau) kq.Add(dau.GiaTri);
+    return kq;
+}
+
+class Nut(int giaTri, Nut sau = null)
+{
+    public int GiaTri = giaTri;
+    public Nut Sau = sau;
+}
+
+=== giai-thuat/cay
+--- 1
+Nut Them(Nut goc, int gt)
+{
+    if (goc == null) return new Nut(gt);
+    if (gt < goc.Gt) goc.Trai = Them(goc.Trai, gt);
+    else if (gt > goc.Gt) goc.Phai = Them(goc.Phai, gt);
+    return goc;
+}
+
+void Ve(Nut n, int muc = 0)
+{
+    if (n == null) return;
+    Ve(n.Phai, muc + 1);
+    Console.WriteLine(new string(' ', muc * 4) + n.Gt);
+    Ve(n.Trai, muc + 1);
+}
+
+Nut goc = null;
+foreach (int x in new[] { 50, 30, 70, 20, 40, 60, 80 })
+{
+    goc = Them(goc, x);
+}
+Ve(goc);
+
+class Nut(int gt)
+{
+    public int Gt = gt;
+    public Nut Trai, Phai;
+}
+--- t0 start
+int ChieuCao(Nut n)
+{
+}
+
+List<int> TheoThuTu(Nut n)
+{
+}
+
+Nut Them(Nut n, int gt)
+{
+    if (n == null) return new Nut(gt);
+    if (gt < n.Gt) n.Trai = Them(n.Trai, gt);
+    else n.Phai = Them(n.Phai, gt);
+    return n;
+}
+
+Nut Dung(int[] ds)
+{
+    Nut goc = null;
+    foreach (int x in ds) goc = Them(goc, x);
+    return goc;
+}
+
+class Nut(int gt)
+{
+    public int Gt = gt;
+    public Nut Trai, Phai;
+}
+--- t0 answer
+int ChieuCao(Nut n)
+{
+    if (n == null) return 0;
+    return 1 + Math.Max(ChieuCao(n.Trai), ChieuCao(n.Phai));
+}
+
+List<int> TheoThuTu(Nut n)
+{
+    if (n == null) return [];
+    return [.. TheoThuTu(n.Trai), n.Gt, .. TheoThuTu(n.Phai)];
+}
+
+Nut Them(Nut n, int gt)
+{
+    if (n == null) return new Nut(gt);
+    if (gt < n.Gt) n.Trai = Them(n.Trai, gt);
+    else n.Phai = Them(n.Phai, gt);
+    return n;
+}
+
+Nut Dung(int[] ds)
+{
+    Nut goc = null;
+    foreach (int x in ds) goc = Them(goc, x);
+    return goc;
+}
+
+class Nut(int gt)
+{
+    public int Gt = gt;
+    public Nut Trai, Phai;
+}
+--- t0 hint
+Cả hai đều đệ quy với điều kiện dừng là n bằng null. Chiều cao là 1 cộng chiều cao của nhánh cao hơn.
+
+=== giai-thuat/do-thi
+--- 1
+Dictionary<string, string[]> duong = new()
+{
+    ["Huế"] = ["Đà Nẵng", "Quảng Trị"],
+    ["Đà Nẵng"] = ["Huế", "Hội An"],
+    ["Quảng Trị"] = ["Huế", "Vinh"],
+    ["Hội An"] = ["Đà Nẵng"],
+    ["Vinh"] = ["Quảng Trị", "Hà Nội"],
+    ["Hà Nội"] = ["Vinh"],
+};
+Dictionary<string, int> xa = new() { ["Huế"] = 0 };
+Queue<string> hang = new(["Huế"]);
+while (hang.Count > 0)
+{
+    string noi = hang.Dequeue();
+    Console.WriteLine($"{noi}: {xa[noi]}");
+    foreach (string ke in duong[noi])
+    {
+        if (xa.TryAdd(ke, xa[noi] + 1)) hang.Enqueue(ke);
+    }
+}
+--- 3
+<h2>Khi đường dài ngắn khác nhau</h2><p>BFS chỉ đếm số chặng. Có độ dài thì dùng Dijkstra: luôn mở rộng điểm đang gần nhất, lấy ra bằng hàng đợi ưu tiên (<code>PriorityQueue</code>). Google Maps dựa trên ý tưởng này cộng nhiều mẹo tăng tốc.</p>
+--- t0 start
+int SoBuoc(string[] m)
+{
+    int h = m.Length, c = m[0].Length;
+
+}
+--- t0 answer
+int SoBuoc(string[] m)
+{
+    int h = m.Length, c = m[0].Length;
+    Dictionary<(int, int), int> xa = new() { [(0, 0)] = 0 };
+    Queue<(int, int)> hang = new([(0, 0)]);
+    while (hang.Count > 0)
+    {
+        var (i, j) = hang.Dequeue();
+        if (i == h - 1 && j == c - 1) return xa[(i, j)];
+        foreach (var (x, y) in new[] { (i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1) })
+        {
+            if (x < 0 || x >= h || y < 0 || y >= c || m[x][y] != '.') continue;
+            if (xa.TryAdd((x, y), xa[(i, j)] + 1)) hang.Enqueue((x, y));
+        }
+    }
+    return -1;
+}
+
+=== giai-thuat/quy-hoach-dong
+--- 1
+int SoCach(int n)
+{
+    List<int> cach = [1, 1];
+    for (int i = 2; i <= n; i++)
+    {
+        cach.Add(cach[i - 1] + cach[i - 2]);
+    }
+    Console.WriteLine(string.Join(" ", cach));
+    return cach[n];
+}
+
+Console.WriteLine(SoCach(10));
+--- t0 start
+int ItDong(int[] menhGia, int tien)
+{
+    // f[t] là số đồng ít nhất để có đúng t
+    const int VoCuc = 1_000_000_000;
+    int[] f = new int[tien + 1];
+    Array.Fill(f, VoCuc);
+    f[0] = 0;
+
+}
+--- t0 answer
+int ItDong(int[] menhGia, int tien)
+{
+    const int VoCuc = 1_000_000_000;
+    int[] f = new int[tien + 1];
+    Array.Fill(f, VoCuc);
+    f[0] = 0;
+    for (int t = 1; t <= tien; t++)
+    {
+        foreach (int m in menhGia)
+        {
+            if (m <= t) f[t] = Math.Min(f[t], f[t - m] + 1);
+        }
+    }
+    return f[tien] >= VoCuc ? -1 : f[tien];
+}
