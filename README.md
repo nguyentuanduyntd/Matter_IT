@@ -24,6 +24,7 @@ Gửi dồn dập (khoảng 20 lượt cùng lúc) sẽ bị chặn vài phút.
 | `langs.js` | Đổi bài Python sang ngôn ngữ khác, dựng chương trình chấm, giải thích lỗi |
 | `mon/ngon-ngu/*.txt` | Phần viết riêng cho JavaScript, C++, C#, Java |
 | `design.js`, `board.js`, `sim.js` | Bảng vẽ kiến trúc và mô phỏng tải của môn System design |
+| `supabase.js`, `supabase/*.sql` | Đăng nhập, đồng bộ, bảng xếp hạng; bảng và quyền trong PostgreSQL (`schema.sql` rồi `bang-xep-hang.sql`). `test-dong-bo.mjs` thử đồng bộ bằng Supabase giả lập |
 
 Chấm bài diễn ra hết trên máy người học, nên lời giải nằm trong mã nguồn trang. Hợp để tự học, không hợp để thi.
 

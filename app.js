@@ -26,11 +26,15 @@ const $$ = (sel, root = app) => [...root.querySelectorAll(sel)];
 
 /* ---------- Lưu trên máy + đồng bộ Supabase (local-first) ---------- */
 const KEY = 'quoc-lo-it';
-const me = { ok: {}, code: {}, graphs: {}, last: '', lang: 'py', theme: 'dark', view: 'road', locale: 'vi' };
+// dirty: code và sơ đồ đã sửa mà chưa gửi lên tài khoản (khóa -> lúc sửa); owner: tài khoản đang giữ dữ liệu trên máy này
+const me = { ok: {}, code: {}, graphs: {}, dirty: {}, owner: '', last: '', lang: 'py', theme: 'dark', view: 'road', locale: 'vi' };
 function read(text) {
   try {
     const saved = JSON.parse(text);
-    for (const k of ['ok', 'code', 'graphs']) Object.assign(me[k], saved?.[k]);
+    for (const k of ['ok', 'code', 'graphs']) me[k] = { ...saved?.[k] };
+    // Bản cũ chưa có dirty và chưa từng gửi được phần sửa, nên coi như mọi thứ đều chưa gửi
+    me.dirty = { ...(saved?.dirty ?? Object.fromEntries(Object.keys({ ...me.code, ...me.graphs }).map(k => [k, 1]))) };
+    me.owner = saved?.owner || '';
     if (typeof saved?.last === 'string') me.last = saved.last;
     if (Object.hasOwn(LANGS, saved?.lang)) me.lang = saved.lang;
     if (['system', 'light', 'dark'].includes(saved?.theme)) me.theme = saved.theme;
@@ -298,7 +302,7 @@ function home() {
 
         <article class="bento-tile" data-spot data-tilt>
           <div class="micro-stage">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem"><span class="term-pill ok">PASS 5/5 · 14 ms</span><span style="color:#64748b;font-size:.7rem">WASM WORKER</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem"><span class="term-pill ok">PASS 5/5 · 14 ms</span><span style="color:#8292a8;font-size:.7rem">WASM WORKER</span></div>
             <div class="micro-pills"><span class="micro-pill">#1 ✓</span><span class="micro-pill">#2 ✓</span><span class="micro-pill">#3 ✓</span><span class="micro-pill">#4 ✓</span><span class="micro-pill">#5 ✓</span></div>
             <div style="color:#94a3b8;font-size:.74rem;margin-top:.65rem">$ grader --verify --lang=auto</div>
           </div>
@@ -612,7 +616,7 @@ function lesson(p) {
     const i = box.dataset.task, tk = l.tasks[i];
     wireEditor(box, {
       start: tk.start, task: tk, lang: own ? lang : 'py', schema: s.schema && s.schema + (tk.schema ?? ''),
-      keep: code => { const k = slot(i); me.code[k] = code; save(); pushCode(k, code); },
+      keep: code => { const k = slot(i); me.code[k] = code; me.dirty[k] = Date.now(); save(); pushCode(k, code); },
       pass: () => {
         box.classList.add('done');
         const badge = $('.task-badge', box);
@@ -626,7 +630,8 @@ function lesson(p) {
 
 /* ---------- Bảng xếp hạng (Supabase) ---------- */
 function leaderboard() {
-  const { user } = getCloudState();
+  const { user, profile } = getCloudState();
+  const hidden = profile && !profile.show_on_leaderboard;
   app.innerHTML = `<section class="lb wrap">
     <a class="back" href="#/">${esc(t('homeCrumb'))}</a>
     <div class="lb-head">
@@ -640,6 +645,7 @@ function leaderboard() {
       </div>
     </div>
     ${user ? '' : `<div class="lb-banner"><span>${esc(t('lbGuestBanner'))}</span><button type="button" class="btn ghost" data-auth>${esc(t('lbGuestBtn'))}</button></div>`}
+    ${hidden ? `<div class="lb-banner"><span>${esc(t('lbHiddenBanner'))}</span><button type="button" class="btn ghost" data-auth>${esc(t('lbHiddenBtn'))}</button></div>` : ''}
     <div class="lb-card" data-lb-body><div class="lb-empty"><p>${esc(t('lbLoading'))}</p></div></div>
   </section>`;
 
@@ -692,6 +698,7 @@ function mountAuthModal() {
   let busy = false;
   let notice = { kind: '', text: '', needsSetup: false };
   let draft = { name: '', email: '' };
+  let leaving = false; // đã báo chưa lưu được bài, bấm Đăng xuất lần nữa thì thoát luôn
 
   function render() {
     const { user, profile } = getCloudState();
@@ -759,12 +766,13 @@ function mountAuthModal() {
         <button type="button" class="btn ghost" data-sync-now ${busy ? 'disabled' : ''}>${ICONS.cloud}${esc(t('authSyncNow'))}</button>
         <button type="button" class="btn ghost" data-signout ${busy ? 'disabled' : ''}>${esc(t('signOut'))}</button>
       </div>
+      <p class="auth-note">${esc(t('authOutNote'))}</p>
     </div>`;
   }
 
   function open() {
     notice = { kind: '', text: '', needsSetup: false };
-    busy = false;
+    busy = leaving = false;
     render();
     if (!dialog.open) dialog.showModal();
     dialog.querySelector('input')?.focus();
@@ -812,10 +820,16 @@ function mountAuthModal() {
     if (e.target.closest('[data-signout]')) {
       busy = true;
       render();
-      await signOut();
+      const res = await signOut(leaving);
       busy = false;
+      if (!res.ok) {
+        leaving = !!res.unsaved;
+        notice = { kind: 'err', text: res.error, needsSetup: false };
+        render();
+        return;
+      }
       close();
-      if (location.hash === '#/bang-xep-hang') route(true);
+      route(true);
     }
   });
 
@@ -987,7 +1001,7 @@ function route(first) {
     leave = challenge(app, p.l.design, {
       title: tl.title, brief: tl.lead,
       back: `<a class="back" href="#/mon/${s.id}">${esc(ts.title)}</a>`, saved: me.graphs[p.key], next: nextLink(p),
-      keep: g => { me.graphs[p.key] = g; save(); pushGraph(p.key, g); },
+      keep: g => { me.graphs[p.key] = g; me.dirty[p.key] = Date.now(); save(); pushGraph(p.key, g); },
       pass: () => { const k = `${p.key}#de`; me.ok[k] = 1; save(); pushProgress(k); header(ts.title); },
     });
   } else if (p) lesson(p);
@@ -1012,7 +1026,16 @@ route(true);
 initCloud({
   getState: () => me,
   countStats,
+  saved: sent => {
+    for (const k in sent) if (me.dirty[k] === sent[k]) delete me.dirty[k]; // sửa thêm sau khi gửi thì vẫn là chưa gửi
+    save();
+  },
+  reset: () => {
+    Object.assign(me, { ok: {}, code: {}, graphs: {}, dirty: {}, owner: '', last: '' });
+    save();
+  },
   applyRemote: async merged => {
+    me.owner = merged.owner;
     me.ok = merged.ok;
     me.code = merged.code;
     me.graphs = merged.graphs;

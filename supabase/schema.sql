@@ -1,5 +1,6 @@
 -- Quốc Lộ IT — Supabase PostgreSQL Schema & Row-Level Security
 -- Đã áp dụng qua migration `init_quoc_lo_it_schema` trên project `quoc-lo-it` (lfgkaszxjdwhbhsgxdyb).
+-- Chạy tiếp bang-xep-hang.sql.
 
 create or replace function public.set_updated_at()
 returns trigger

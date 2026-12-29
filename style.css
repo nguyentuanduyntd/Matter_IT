@@ -17,7 +17,7 @@
   --white: #ffffff;
   --ink: #0f172a;
   --ink-2: #475569;
-  --ink-3: #64748b;
+  --ink-3: #566479;
   --line: rgba(15, 23, 42, 0.11);
   --line-strong: rgba(15, 23, 42, 0.22);
 
@@ -33,7 +33,7 @@
   --green: #059669;
   --green-hover: #047857;
   --green-soft: rgba(5, 150, 105, 0.12);
-  --green-ink: #047857;
+  --green-ink: #065f46;
   --green-bright: #34d399;
   --amber: #d97706;
   --amber-soft: rgba(217, 119, 6, 0.13);
@@ -84,7 +84,7 @@
   --white: #111622;
   --ink: #f1f5f9;
   --ink-2: #94a3b8;
-  --ink-3: #64748b;
+  --ink-3: #8292a8;
   --line: rgba(148, 163, 184, 0.13);
   --line-strong: rgba(148, 163, 184, 0.24);
 
@@ -135,6 +135,7 @@ html.theme-switching *::after {
 }
 
 h1, h2, h3 {
+  overflow-wrap: anywhere;
   margin: 0;
   font-family: var(--display);
   font-weight: 700;
@@ -771,7 +772,7 @@ ol.road::before {
   padding: 0.8rem 1rem;
   border-radius: var(--r-md);
   background: var(--surface); border: 1px solid var(--line);
-  font-size: var(--t-body); font-weight: 600; line-height: 1.35;
+  font-size: var(--t-body); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere;
   color: var(--ink); text-decoration: none;
   transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease), transform 0.18s var(--ease);
 }
@@ -1045,8 +1046,8 @@ input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--
 .wf-ms { text-align: right; font-family: var(--mono); color: var(--ink-2); }
 .gantt { display: flex; gap: 3px; margin-top: 0.9rem; padding: 4px; border-radius: var(--r-md); background: var(--road); }
 .g-seg { padding: 0.48rem 0.35rem; border-radius: 6px; text-align: center; font: 700 0.8rem/1 var(--mono); color: #fff; }
-.g-a { background: #d95322; }
-.g-b { background: #0f8a58; }
+.g-a { background: #c84b1e; }
+.g-b { background: #0d7f51; }
 .g-c { background: #2563eb; }
 
 /* Phòng mô phỏng & Bài tập Sơ đồ Node DSA (BFS / DFS / Dijkstra / BST / Linked List) */
@@ -1175,9 +1176,9 @@ input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--
 }
 .drill-form { margin-top: 0.85rem; display: grid; gap: 0.85rem; }
 .drill-fields { display: grid; gap: 0.65rem; }
-.drill-field { display: grid; gap: 0.3rem; font-size: var(--t-sm); font-weight: 500; color: var(--ink); }
+.drill-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; font-size: var(--t-sm); font-weight: 500; color: var(--ink); }
 .drill-input-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
-.drill-field input, .drill-field select { flex: 1; min-width: 12rem; font-family: var(--mono); }
+.drill-field input, .drill-field select { flex: 1; min-width: min(12rem, 100%); font-family: var(--mono); }
 .drill-field.is-ok input, .drill-field.is-ok select { border-color: var(--green); background: var(--green-soft); }
 .drill-field.is-err input, .drill-field.is-err select { border-color: var(--red); background: var(--red-soft); }
 .drill-mark { font: 600 0.78rem/1.2 var(--mono); min-width: 5.5rem; }
@@ -1867,13 +1868,17 @@ svg.no-grid .grid-bg { display: none; }
   display: grid; justify-items: center; gap: 0.9rem;
 }
 
+/* Chữ nhấn cỡ nhỏ: màu nhấn gốc quá nhạt trên nền sáng */
+:root[data-theme="light"] :is(.band-eyebrow, .metric-code, .mod-code) { color: var(--accent-ink); }
+:root[data-theme="light"] .journey-km { color: #0369a1; }
+
 /* ---------- Responsive & Reduced Motion ---------- */
 /* ========== GIAO DIỆN CHÍNH THỨC: CYBER CORE (Mạch PCB & gói tin cam-cyan) ========== */
 :root {
   --accent: #ea580c;
   --accent-2: #0284c7;
   --accent-soft: rgba(234, 88, 12, 0.11);
-  --accent-ink: #c2410c;
+  --accent-ink: #9a3412;
   --seg-fill: #c84b1e;
   --paper: #eef2f7;
   --paper-2: #e2e8f0;
@@ -2182,7 +2187,7 @@ svg.no-grid .grid-bg { display: none; }
   background: rgba(148, 163, 184, 0.10); color: #94a3b8;
   font: 600 0.7rem/1.2 var(--mono); border: 1px solid transparent; cursor: pointer;
 }
-.micro-chip.on { background: var(--accent-soft); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 48%, transparent); }
+.micro-chip.on { background: var(--accent-soft); color: #ffb391; border-color: color-mix(in srgb, var(--accent) 48%, transparent); }
 .micro-code { margin: 0; white-space: pre; overflow-x: auto; color: #e2e8f0; }
 .tok-kw { color: #f472b6; font-weight: 600; }
 .tok-fn { color: #38bdf8; }
@@ -2305,17 +2310,23 @@ svg.no-grid .grid-bg { display: none; }
   .editor { overflow-x: auto; }
   .editor svg { width: 860px; }
   .outcome { flex-direction: column; align-items: flex-start; }
-  .crumb, .nav-pill-text { display: none; }
-  .nav-pill { padding: 0; width: 36px; justify-content: center; }
   .lb-row { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
   .lb-row .lang-chip { display: none; }
 }
+/* Thanh đầu trang: dưới 960px các nút chỉ còn hình, dưới 620px bỏ bớt nút */
+@media (max-width: 960px) {
+  .brand-tag, .crumb, .nav-pill-text, .cmd-trigger-text, .cmd-trigger .kbd, .auth-btn > span:not(.sync-dot) { display: none; }
+  .nav-pill, .cmd-trigger, .auth-btn { padding: 0; width: 36px; justify-content: center; }
+}
+@media (max-width: 620px) {
+  .top-actions { gap: 0.35rem; }
+  .top.scrolled .top-inner { padding-inline: 0.5rem; }
+  .progress, .top .nav-pill, .lang-btn svg { display: none; } /* bảng xếp hạng vẫn mở được từ trang đầu và ô tìm kiếm */
+}
 @media (max-width: 540px) {
-  .cmd-trigger-text, .cmd-trigger .kbd { display: none; }
-  .cmd-trigger { padding: 0; width: 36px; justify-content: center; }
-  .prog-bar { display: none; }
   .stats-row { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 350px) { .brand span { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

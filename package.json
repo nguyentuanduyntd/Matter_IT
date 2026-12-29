@@ -1,1 +1,1 @@
-{ "name": "quoc-lo-it", "private": true, "type": "module", "scripts": { "test": "node test.mjs && node test-ngon-ngu.mjs" } }
+{ "name": "quoc-lo-it", "private": true, "type": "module", "scripts": { "test": "node test.mjs && node test-ngon-ngu.mjs && node test-dong-bo.mjs" } }

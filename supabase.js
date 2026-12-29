@@ -57,7 +57,7 @@ export function translateAuthError(err) {
   if (/Password should be at least/i.test(msg)) return t('errShortPass');
   if (/Unable to validate email|invalid format/i.test(msg)) return t('errBadEmail');
   if (/Unsupported provider|provider is not enabled/i.test(msg)) return t('errProviderOff');
-  if (/access_denied|user cancelled|canceled/i.test(msg)) return t('errCanceled');
+  if (/access_denied|denied access|user cancelled|canceled/i.test(msg)) return t('errCanceled');
   if (/redirect_uri_mismatch/i.test(msg)) return t('errRedirect');
   if (/rate limit|too many requests/i.test(msg)) return t('errRate');
   if (/Failed to fetch|NetworkError/i.test(msg)) return t('errNet');
@@ -106,6 +106,8 @@ export async function syncAll() {
   emit({ syncing: true, error: '' });
   const uid = sessionUser.id;
   const local = hooks.getState();
+  // shortcut: phần chưa kịp gửi của người trước (hết phiên, chưa bấm Đăng xuất) bị bỏ; cần giữ thì lưu riêng theo từng tài khoản
+  if (local.owner && local.owner !== uid) hooks.reset();
   try {
     const [profRes, progRes, subRes, graphRes] = await Promise.all([
       client.from('profiles').select('user_id, display_name, preferred_lang, theme, view_mode, last_lesson, show_on_leaderboard').eq('user_id', uid).maybeSingle(),
@@ -121,17 +123,15 @@ export async function syncAll() {
     const mergedOk = { ...local.ok };
     for (const k of remoteOk) mergedOk[k] = 1;
 
-    // 2. Gộp code theo slot (giữ bản cục bộ nếu đã sửa, lấy bản cloud cho các slot chưa có trên máy)
+    // 2. Code và sơ đồ: phần sửa trên máy này mà chưa gửi (dirty) thì giữ và gửi lên, còn lại lấy bản trên cloud
     const remoteCode = Object.fromEntries((subRes.data ?? []).map(r => [r.slot_key, r.code]));
-    const missingRemoteCode = Object.entries(local.code).filter(([k, v]) => typeof v === 'string' && !(k in remoteCode));
-    const mergedCode = { ...remoteCode, ...local.code };
-
-    // 3. Gộp sơ đồ System design
     const remoteGraphs = Object.fromEntries((graphRes.data ?? []).map(r => [r.lesson_key, r.graph]));
-    const missingRemoteGraphs = Object.entries(local.graphs).filter(([k, v]) => v && !(k in remoteGraphs));
-    const mergedGraphs = { ...remoteGraphs, ...local.graphs };
+    const sent = { ...local.dirty };
+    const unsent = (mine, remote) => Object.entries(mine).filter(([k, v]) => v != null && (local.dirty[k] || !(k in remote)));
+    const missingRemoteCode = unsent(local.code, remoteCode);
+    const missingRemoteGraphs = unsent(local.graphs, remoteGraphs);
 
-    // 4. Hồ sơ người dùng
+    // 3. Hồ sơ người dùng
     let profile = profRes.data;
     if (!profile) {
       const fresh = {
@@ -141,7 +141,7 @@ export async function syncAll() {
         theme: local.theme,
         view_mode: local.view,
         last_lesson: local.last || '',
-        show_on_leaderboard: true,
+        show_on_leaderboard: false,
       };
       const ins = await client.from('profiles').upsert(fresh, { onConflict: 'user_id' }).select().single();
       if (ins.error) throw ins.error;
@@ -165,10 +165,15 @@ export async function syncAll() {
       for (const r of results) if (r.error) throw r.error;
     }
 
+    // Gộp ở bước cuối để không đè lên phần người học gõ thêm trong lúc chờ mạng
+    const merge = (mine, remote) => ({ ...remote, ...Object.fromEntries(unsent(mine, remote)) });
+    const code = merge(local.code, remoteCode), graphs = merge(local.graphs, remoteGraphs);
+    hooks.saved(sent);
     hooks.applyRemote({
-      ok: mergedOk,
-      code: mergedCode,
-      graphs: mergedGraphs,
+      owner: uid,
+      ok: { ...mergedOk, ...local.ok },
+      code,
+      graphs,
       last: local.last || profile.last_lesson || '',
       lang: profile.preferred_lang || local.lang,
       theme: profile.theme || local.theme,
@@ -184,6 +189,18 @@ export async function syncAll() {
   }
 }
 
+// Từ Google quay về: dọn địa chỉ rồi mở lại bài đang đọc trước khi bấm đăng nhập.
+function backToLesson() {
+  let hash = '';
+  try {
+    hash = sessionStorage.getItem(RETURN_HASH_KEY) || '';
+    sessionStorage.removeItem(RETURN_HASH_KEY);
+  } catch { /* bỏ qua nếu trình duyệt chặn */ }
+  if (!hash.startsWith('#/')) hash = location.hash.startsWith('#/') ? location.hash : '#/';
+  history.replaceState(null, '', location.pathname);
+  location.replace(hash); // khác replaceState: có báo hashchange nên trang vẽ lại đúng bài
+}
+
 export async function initCloud(config) {
   hooks = config;
   emit({ syncing: false });
@@ -193,10 +210,7 @@ export async function initCloud(config) {
   const hadCode = params.has('code');
   const rawErr = params.get('error_description') || params.get('error') || '';
   if (rawErr) {
-    try {
-      const clean = `${location.pathname}${location.hash}`;
-      history.replaceState(null, '', clean);
-    } catch { /* bỏ qua nếu trình duyệt chặn */ }
+    backToLesson();
     emit({ syncing: false, oauthError: translateAuthError(rawErr) });
   }
 
@@ -205,21 +219,10 @@ export async function initCloud(config) {
     const { data: { session } } = await sb.auth.getSession();
     sessionUser = session?.user ?? null;
 
-    if (hadCode) {
-      let savedHash = '';
-      try {
-        savedHash = sessionStorage.getItem(RETURN_HASH_KEY) || '';
-        sessionStorage.removeItem(RETURN_HASH_KEY);
-      } catch { /* bỏ qua */ }
-      try {
-        const nextHash = savedHash && savedHash.startsWith('#/') ? savedHash : location.hash;
-        history.replaceState(null, '', `${location.pathname}${nextHash}`);
-        if (nextHash && nextHash !== location.hash) location.hash = nextHash;
-      } catch { /* bỏ qua */ }
-    }
+    if (hadCode) backToLesson();
 
     if (sessionUser) await syncAll();
-    else emit({ syncing: false });
+    else emit({ syncing: false, ...(hadCode && { oauthError: t('errSignInIncomplete') }) });
 
     sb.auth.onAuthStateChange((event, nextSession) => {
       const prevId = sessionUser?.id ?? null;
@@ -259,9 +262,10 @@ export function pushCode(slotKey, code) {
   timers.code.set(slotKey, setTimeout(() => {
     timers.code.delete(slotKey);
     if (!client || !sessionUser) return;
+    const sent = { [slotKey]: hooks.getState().dirty[slotKey] };
     client.from('user_submissions')
       .upsert({ user_id: sessionUser.id, slot_key: slotKey, code }, { onConflict: 'user_id,slot_key' })
-      .catch(() => {});
+      .then(({ error }) => { if (!error) hooks.saved(sent); }, () => {}); // hỏng thì vẫn còn dấu dirty, lần đồng bộ sau gửi lại
   }, 1200));
 }
 
@@ -271,9 +275,10 @@ export function pushGraph(lessonKey, graph) {
   timers.graph.set(lessonKey, setTimeout(() => {
     timers.graph.delete(lessonKey);
     if (!client || !sessionUser) return;
+    const sent = { [lessonKey]: hooks.getState().dirty[lessonKey] };
     client.from('user_graphs')
       .upsert({ user_id: sessionUser.id, lesson_key: lessonKey, graph }, { onConflict: 'user_id,lesson_key' })
-      .catch(() => {});
+      .then(({ error }) => { if (!error) hooks.saved(sent); }, () => {});
   }, 1200));
 }
 
@@ -367,12 +372,18 @@ export async function signUp(email, password, displayName) {
   return { ok: true, needsConfirm: true, user: data.user };
 }
 
-export async function signOut() {
-  if (!client) return;
-  await client.auth.signOut();
+// Gửi nốt bài lên tài khoản rồi mới thoát và xóa khỏi máy. force: thoát dù chưa gửi được.
+export async function signOut(force = false) {
+  if (!client || !sessionUser) return { ok: true };
+  if (!(await syncAll()).ok && !force) return { ok: false, unsaved: true, error: t('authSignOutUnsaved') };
+  const { error } = await client.auth.signOut();
+  if (error) return { ok: false, error: translateAuthError(error) };
+  for (const timer of [...timers.code.values(), ...timers.graph.values(), timers.profile]) clearTimeout(timer);
   sessionUser = null;
   profileCache = null;
+  hooks.reset();
   emit({ syncing: false, error: '' });
+  return { ok: true };
 }
 
 export async function updateAccountSettings({ displayName, showOnLeaderboard }) {
