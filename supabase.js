@@ -1,13 +1,17 @@
-// Kết nối Supabase (zero-build ESM): Auth Email/Mật khẩu + Google OAuth (PKCE), đồng bộ local-first và Bảng xếp hạng.
+// Kết nối Supabase (zero-build ESM): Auth Email/Mật khẩu + Google OAuth (PKCE), đồng bộ local-first, Bảng xếp hạng và Realtime WebSocket (Presence, Broadcast, Postgres Changes).
 // Chỉ dùng Publishable Key phía trình duyệt; toàn bộ phân quyền được ép bằng RLS trong PostgreSQL.
 import { t } from './i18n.js';
 
 export const SUPABASE_URL = 'https://lfgkaszxjdwhbhsgxdyb.supabase.co';
+export const SUPABASE_WS_URL = 'wss://lfgkaszxjdwhbhsgxdyb.supabase.co/realtime/v1/websocket';
 export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_lja3TGRsBdjQSKFATbTmqA_tkUtH9Af';
 export const SUPABASE_CALLBACK_URL = `${SUPABASE_URL}/auth/v1/callback`;
 export const SUPABASE_PROVIDERS_DASHBOARD = 'https://supabase.com/dashboard/project/lfgkaszxjdwhbhsgxdyb/auth/providers';
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.102.0/+esm';
 const RETURN_HASH_KEY = 'ql-auth-return';
+const WS_TAB_KEY = 'ql-ws-tab-id';
+const WS_CHANNEL_NAME = 'quoc-lo-it:live';
+const MAX_FEED = 40;
 
 let client = null;
 let loadPromise = null;
@@ -16,6 +20,341 @@ let profileCache = null;
 let hooks = null;
 
 const timers = { code: new Map(), graph: new Map(), profile: 0 };
+
+/* ---------- Trạng thái Realtime WebSocket (Presence + Broadcast + Postgres Changes) ---------- */
+function resolveTabId() {
+  try {
+    const saved = sessionStorage.getItem(WS_TAB_KEY);
+    if (saved) return saved;
+    const fresh = (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`).slice(0, 24);
+    sessionStorage.setItem(WS_TAB_KEY, fresh);
+    return fresh;
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+}
+const TAB_ID = resolveTabId();
+const GUEST_TAG = TAB_ID.replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase().padStart(4, '0');
+const nowMs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+
+let rtChannel = null;
+let rtStatus = 'connecting'; // 'connecting' | 'connected' | 'offline'
+let rtPeers = [];
+let rtRttMs = null;
+let rtLastDbEventAt = 0;
+let rtFeed = [];
+let rtLastChatAt = 0;
+let rtMeta = { route: '#/', routeLabel: '', locale: 'vi' };
+let pagehideWired = false;
+const pendingPings = new Map();
+const rtListeners = new Set();
+const lbListeners = new Set();
+
+function currentDisplayIdentity() {
+  if (sessionUser) {
+    return {
+      name: (profileCache?.display_name || defaultName(sessionUser)).slice(0, 40),
+      guestTag: GUEST_TAG,
+      isAuthed: true,
+    };
+  }
+  return { name: '', guestTag: GUEST_TAG, isAuthed: false };
+}
+
+function realtimeSnapshot() {
+  return {
+    status: rtStatus,
+    wsUrl: SUPABASE_WS_URL,
+    tabId: TAB_ID,
+    guestTag: GUEST_TAG,
+    onlineCount: rtPeers.length || (rtStatus === 'connected' ? 1 : 0),
+    peers: rtPeers,
+    rttMs: rtRttMs,
+    feed: rtFeed,
+    lastDbEventAt: rtLastDbEventAt,
+  };
+}
+
+function emitRealtime() {
+  const snap = realtimeSnapshot();
+  for (const fn of rtListeners) {
+    try { fn(snap); } catch { /* cô lập lỗi từng subscriber */ }
+  }
+}
+
+function pushFeedItem(item) {
+  if (item.id && rtFeed.some(x => x.id === item.id)) return;
+  rtFeed = [...rtFeed.slice(-(MAX_FEED - 1)), item];
+  emitRealtime();
+}
+
+function buildPresencePayload() {
+  const id = currentDisplayIdentity();
+  return {
+    tabId: TAB_ID,
+    name: id.name,
+    guestTag: id.guestTag,
+    isAuthed: id.isAuthed,
+    route: String(rtMeta.route || '#/').slice(0, 120),
+    routeLabel: String(rtMeta.routeLabel || '').slice(0, 80),
+    locale: String(rtMeta.locale || 'vi').slice(0, 8),
+    onlineAt: Date.now(),
+  };
+}
+
+function trackCurrentPresence() {
+  if (!rtChannel || rtStatus !== 'connected') return;
+  try {
+    rtChannel.track(buildPresencePayload())?.catch?.(() => {});
+  } catch { /* bỏ qua khi socket đang đóng */ }
+}
+
+function syncPresencePeers() {
+  if (!rtChannel || typeof rtChannel.presenceState !== 'function') return;
+  const raw = rtChannel.presenceState() || {};
+  const list = [];
+  for (const [key, metas] of Object.entries(raw)) {
+    const arr = Array.isArray(metas) ? metas : [];
+    const latest = arr[arr.length - 1];
+    if (!latest) continue;
+    list.push({
+      key,
+      name: String(latest.name || '').slice(0, 40),
+      guestTag: String(latest.guestTag || key.slice(-4).toUpperCase()).slice(0, 8),
+      isAuthed: !!latest.isAuthed,
+      route: String(latest.route || '#/').slice(0, 120),
+      routeLabel: String(latest.routeLabel || '').slice(0, 80),
+      locale: String(latest.locale || 'vi').slice(0, 8),
+      onlineAt: Number(latest.onlineAt) || Date.now(),
+      isSelf: key === TAB_ID,
+    });
+  }
+  list.sort((a, b) => (a.isSelf === b.isSelf ? b.onlineAt - a.onlineAt : a.isSelf ? -1 : 1));
+  rtPeers = list;
+  emitRealtime();
+}
+
+function startRealtime(sb) {
+  if (!sb || typeof sb.channel !== 'function') return;
+  if (rtChannel) {
+    try { sb.removeChannel?.(rtChannel); } catch { /* bỏ qua */ }
+    rtChannel = null;
+  }
+  rtStatus = 'connecting';
+  emitRealtime();
+
+  const ch = sb.channel(WS_CHANNEL_NAME, {
+    config: {
+      broadcast: { self: true, ack: true },
+      presence: { key: TAB_ID },
+    },
+  });
+
+  ch.on('presence', { event: 'sync' }, () => {
+    syncPresencePeers();
+  });
+
+  ch.on('postgres_changes', { event: '*', schema: 'public', table: 'leaderboard_entries' }, payload => {
+    rtLastDbEventAt = Date.now();
+    const ev = String(payload?.eventType || 'UPDATE').toUpperCase();
+    pushFeedItem({
+      id: `db-${rtLastDbEventAt}-${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'db',
+      event: ev,
+      name: String(payload?.new?.display_name || payload?.old?.display_name || '').slice(0, 40),
+      ts: rtLastDbEventAt,
+    });
+    for (const fn of lbListeners) {
+      try { fn(payload); } catch { /* bỏ qua */ }
+    }
+  });
+
+  ch.on('broadcast', { event: 'chat' }, ({ payload }) => {
+    if (!payload || typeof payload.text !== 'string') return;
+    const text = payload.text.trim().slice(0, 200);
+    if (!text) return;
+    pushFeedItem({
+      id: String(payload.id || `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+      kind: 'chat',
+      name: String(payload.name || '').slice(0, 40),
+      guestTag: String(payload.guestTag || '0000').slice(0, 8),
+      text,
+      route: String(payload.route || '#/').slice(0, 120),
+      ts: Number(payload.ts) || Date.now(),
+      isSelf: payload.tabId === TAB_ID,
+    });
+  });
+
+  ch.on('broadcast', { event: 'activity' }, ({ payload }) => {
+    if (!payload || typeof payload.lessonTitle !== 'string') return;
+    pushFeedItem({
+      id: String(payload.id || `a-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+      kind: 'activity',
+      name: String(payload.name || '').slice(0, 40),
+      guestTag: String(payload.guestTag || '0000').slice(0, 8),
+      lessonTitle: String(payload.lessonTitle || '').slice(0, 90),
+      subjectTitle: String(payload.subjectTitle || '').slice(0, 60),
+      route: String(payload.route || '#/').slice(0, 120),
+      ts: Number(payload.ts) || Date.now(),
+      isSelf: payload.tabId === TAB_ID,
+    });
+  });
+
+  ch.on('broadcast', { event: 'ping' }, ({ payload }) => {
+    if (!payload || payload.tabId !== TAB_ID || !payload.id) return;
+    const entry = pendingPings.get(payload.id);
+    if (!entry) return;
+    pendingPings.delete(payload.id);
+    clearTimeout(entry.timer);
+    const ms = Math.max(1, Math.round(nowMs() - entry.sentAt));
+    rtRttMs = ms;
+    if (!entry.silent) {
+      pushFeedItem({
+        id: `ping-${payload.id}`,
+        kind: 'ping',
+        ms,
+        ts: Date.now(),
+      });
+    } else {
+      emitRealtime();
+    }
+    entry.resolve({ ok: true, rttMs: ms });
+  });
+
+  rtChannel = ch;
+  ch.subscribe(status => {
+    if (rtChannel !== ch) return;
+    if (status === 'SUBSCRIBED') {
+      rtStatus = 'connected';
+      emitRealtime();
+      trackCurrentPresence();
+      // Đo độ trễ WebSocket lần đầu chạy ngầm để hiện ngay trên telemetry HUD
+      setTimeout(() => { sendRealtimePing({ silent: true }); }, 150);
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+      rtStatus = 'offline';
+      emitRealtime();
+    }
+  });
+
+  if (!pagehideWired && typeof addEventListener === 'function') {
+    pagehideWired = true;
+    addEventListener('pagehide', () => {
+      try { rtChannel?.untrack?.(); } catch { /* bỏ qua */ }
+    });
+  }
+}
+
+export function subscribeRealtime(fn) {
+  rtListeners.add(fn);
+  try { fn(realtimeSnapshot()); } catch { /* bỏ qua */ }
+  return () => { rtListeners.delete(fn); };
+}
+
+export function subscribeLeaderboardChanges(fn) {
+  lbListeners.add(fn);
+  return () => { lbListeners.delete(fn); };
+}
+
+export function getRealtimeState() {
+  return realtimeSnapshot();
+}
+
+export function updateRealtimePresence(patch = {}) {
+  rtMeta = { ...rtMeta, ...patch };
+  trackCurrentPresence();
+}
+
+export async function reconnectRealtime() {
+  try {
+    const sb = await ensureClient();
+    startRealtime(sb);
+    return { ok: true };
+  } catch (err) {
+    rtStatus = 'offline';
+    emitRealtime();
+    return { ok: false, error: translateAuthError(err) };
+  }
+}
+
+export async function sendRealtimePing({ silent = false } = {}) {
+  if (!rtChannel || rtStatus !== 'connected') {
+    return { ok: false, error: t('wsSendErr') };
+  }
+  const id = `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const sentAt = nowMs();
+  return new Promise(resolve => {
+    const timer = setTimeout(() => {
+      pendingPings.delete(id);
+      resolve({ ok: false, error: t('wsSendErr') });
+    }, 5000);
+    pendingPings.set(id, { sentAt, silent, timer, resolve });
+    rtChannel.send({
+      type: 'broadcast',
+      event: 'ping',
+      payload: { id, tabId: TAB_ID, ts: Date.now() },
+    }).then(res => {
+      if (res !== 'ok' && pendingPings.has(id)) {
+        clearTimeout(timer);
+        pendingPings.delete(id);
+        resolve({ ok: false, error: t('wsSendErr') });
+      }
+    }).catch(() => {
+      if (pendingPings.has(id)) {
+        clearTimeout(timer);
+        pendingPings.delete(id);
+        resolve({ ok: false, error: t('wsSendErr') });
+      }
+    });
+  });
+}
+
+export async function sendRealtimeChat(rawText) {
+  const text = String(rawText ?? '').trim().slice(0, 200);
+  if (!text) return { ok: false, error: '' };
+  if (!rtChannel || rtStatus !== 'connected') return { ok: false, error: t('wsSendErr') };
+  const now = Date.now();
+  if (now - rtLastChatAt < 650) return { ok: false, error: t('wsRateErr') };
+  rtLastChatAt = now;
+  const id = currentDisplayIdentity();
+  try {
+    const res = await rtChannel.send({
+      type: 'broadcast',
+      event: 'chat',
+      payload: {
+        id: `m-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        tabId: TAB_ID,
+        name: id.name,
+        guestTag: id.guestTag,
+        text,
+        route: rtMeta.route || '#/',
+        ts: now,
+      },
+    });
+    return res === 'ok' ? { ok: true } : { ok: false, error: t('wsSendErr') };
+  } catch {
+    return { ok: false, error: t('wsSendErr') };
+  }
+}
+
+export function broadcastActivity({ lessonTitle = '', subjectTitle = '', route = '#/' } = {}) {
+  if (!rtChannel || rtStatus !== 'connected' || !lessonTitle) return;
+  const id = currentDisplayIdentity();
+  const now = Date.now();
+  rtChannel.send({
+    type: 'broadcast',
+    event: 'activity',
+    payload: {
+      id: `a-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      tabId: TAB_ID,
+      name: id.name,
+      guestTag: id.guestTag,
+      lessonTitle: String(lessonTitle).slice(0, 90),
+      subjectTitle: String(subjectTitle).slice(0, 60),
+      route: String(route || '#/').slice(0, 120),
+      ts: now,
+    },
+  }).catch(() => {});
+}
 
 function emit(patch) {
   hooks?.onStatus?.({
@@ -181,6 +520,7 @@ export async function syncAll() {
     });
 
     await syncLeaderboardRow();
+    trackCurrentPresence();
     emit({ syncing: false, syncedAt: Date.now(), error: '' });
     return { ok: true };
   } catch (err) {
@@ -224,11 +564,14 @@ export async function initCloud(config) {
     if (sessionUser) await syncAll();
     else emit({ syncing: false, ...(hadCode && { oauthError: t('errSignInIncomplete') }) });
 
+    startRealtime(sb);
+
     sb.auth.onAuthStateChange((event, nextSession) => {
       const prevId = sessionUser?.id ?? null;
       sessionUser = nextSession?.user ?? null;
       if (!sessionUser) {
         profileCache = null;
+        trackCurrentPresence();
         emit({ syncing: false, error: '' });
         return;
       }
@@ -236,11 +579,14 @@ export async function initCloud(config) {
         // Không gọi async Supabase trực tiếp bên trong callback onAuthStateChange để tránh deadlock lock
         setTimeout(() => { syncAll(); }, 0);
       } else {
+        trackCurrentPresence();
         emit({});
       }
     });
   } catch {
     // Mất mạng hoặc trình duyệt chặn CDN: vẫn chạy mượt hoàn toàn bằng localStorage
+    rtStatus = 'offline';
+    emitRealtime();
     emit({ offline: true, syncing: false });
   }
 }
@@ -382,6 +728,7 @@ export async function signOut(force = false) {
   sessionUser = null;
   profileCache = null;
   hooks.reset();
+  trackCurrentPresence();
   emit({ syncing: false, error: '' });
   return { ok: true };
 }
@@ -398,6 +745,7 @@ export async function updateAccountSettings({ displayName, showOnLeaderboard }) 
   if (error) return { ok: false, error: translateAuthError(error) };
   profileCache = data;
   await syncLeaderboardRow();
+  trackCurrentPresence();
   emit({ syncedAt: Date.now() });
   return { ok: true, profile: data };
 }

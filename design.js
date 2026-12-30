@@ -1,52 +1,16 @@
-// Môn System design: sơ đồ chạy thử trong bài học, bảng vẽ Pipeline và đồng hồ đo tải Instrument Dial.
-import { GOOD, MAX_COUNT, TYPES, diagnose, grade, graph, limitOf, num, short, simulate } from './sim.js';
-import { H, W, draw, edit, freeSpot, mount, spread, wireHover } from './board.js';
+// Môn System design: sơ đồ chạy thử trong bài học, khung dựng kiến trúc một khối và đấu trường thực hành nhiều đề.
+import { GOOD, MAX_COUNT, TYPES, alive, breakOne, costOf, diagnose, drainMinutes, grade, graph, limitOf, num, simulate, worstBreak } from './sim.js';
+import { H, W, draw, edit, freeSpot, glyph, mount, spread, wireHover } from './board.js';
 import { t } from './i18n.js';
 import { syncSegs, wireSegs } from './ui.js';
 
 const $ = (sel, root) => root.querySelector(sel);
 const $$ = (sel, root) => [...root.querySelectorAll(sel)];
-const sum = t => (t.read ?? 0) + (t.write ?? 0) + (t.file ?? 0) + (t.bot ?? 0);
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const sum = tr => (tr.read ?? 0) + (tr.write ?? 0) + (tr.file ?? 0) + (tr.bot ?? 0);
+const calm = () => (typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)').matches : false);
+const isMobile = () => (typeof matchMedia === 'function' ? matchMedia('(max-width: 820px)').matches : false);
 
-/* ---------- Đồng hồ đo tải kiểu Instrument Dial (S2 clean-room) ---------- */
-function dialHtml(limit, need, passed, okSuccess) {
-  const cx = 56, cy = 54, R = 38, sweep = 240, startDeg = 150;
-  const arcLen = (sweep / 360) * 2 * Math.PI * R;
-  const maxVal = Math.max(need * 1.45, limit * 1.08, 100);
-  const frac = clamp(limit / maxVal, 0, 1);
-  const tFrac = clamp(need / maxVal, 0.06, 0.94);
-  const pt = (deg, r) => {
-    const a = (deg * Math.PI) / 180;
-    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-  };
-  const [sx, sy] = pt(startDeg, R);
-  const [ex, ey] = pt(startDeg + sweep, R);
-  const arcPath = `M${sx.toFixed(1)} ${sy.toFixed(1)}A${R} ${R} 0 1 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`;
-  const ticks = Array.from({ length: 13 }, (_, i) => {
-    const d = startDeg + (i / 12) * sweep;
-    const [x1, y1] = pt(d, R - 8);
-    const [x2, y2] = pt(d, R - 4.5);
-    return `<line class="dial-tick" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
-  }).join('');
-  const [tx1, ty1] = pt(startDeg + tFrac * sweep, R - 5.5);
-  const [tx2, ty2] = pt(startDeg + tFrac * sweep, R + 5.5);
-  const [nx1, ny1] = pt(startDeg + frac * sweep, R - 13);
-  const [nx2, ny2] = pt(startDeg + frac * sweep, R - 2);
-  const warn = !passed && okSuccess;
-  return `<svg class="dial${warn ? ' is-warn' : ''}" viewBox="0 0 112 94" aria-hidden="true">
-    ${ticks}
-    <path class="dial-track" d="${arcPath}"/>
-    <path class="dial-arc" d="${arcPath}" stroke-dasharray="${arcLen.toFixed(1)}" stroke-dashoffset="${(arcLen * (1 - frac)).toFixed(1)}"/>
-    <line class="dial-target" x1="${tx1.toFixed(1)}" y1="${ty1.toFixed(1)}" x2="${tx2.toFixed(1)}" y2="${ty2.toFixed(1)}"/>
-    <line class="dial-needle" x1="${nx1.toFixed(1)}" y1="${ny1.toFixed(1)}" x2="${nx2.toFixed(1)}" y2="${ny2.toFixed(1)}"/>
-    <text class="dial-val" x="${cx}" y="${cy + 3}" text-anchor="middle">${limit ? short(limit) : '0'}</text>
-    <text class="dial-unit" x="${cx}" y="${cy + 17}" text-anchor="middle">req/s</text>
-  </svg>`;
-}
-
-/* ---------- Sơ đồ chạy thử ---------- */
+/* ---------- Sơ đồ chạy thử trong bài học & trang chủ ---------- */
 export function demoHtml(d) {
   return `<section class="demo" aria-label="${t('sdLoad')}">
     <p class="ask">${d.ask}</p>
@@ -107,134 +71,310 @@ export function wireCalc(root) {
   show();
 }
 
-/* ---------- Đề thực hành ---------- */
+/* ---------- Đề thực hành dựng kiến trúc ---------- */
 const kindsList = () => [['read', t('sdKindRead')], ['write', t('sdKindWrite')], ['file', t('sdKindFile')], ['bot', t('sdKindBot')]];
 const blank = () => graph('client', '').nodes;
 const label = n => TYPES[n.type].name + (n.id === n.type ? '' : ` ${n.id.split('-')[1]}`);
+const pctStr = v => `${(Math.floor(v * 1000) / 10).toLocaleString('vi-VN')}%`;
 
-function load(g) {
-  if (!Array.isArray(g?.nodes) || !Array.isArray(g.links)) return { nodes: blank(), links: [] };
+function load(g, fallback = null) {
+  if (!Array.isArray(g?.nodes) || !Array.isArray(g.links)) {
+    return fallback ? structuredClone(fallback) : { nodes: blank(), links: [] };
+  }
   const nodes = g.nodes.filter(n => TYPES[n?.type] && /^[a-z]+(-\d+)?$/.test(n.id) && [n.x, n.y, n.count].every(Number.isFinite));
   if (!nodes.some(n => n.type === 'client')) nodes.unshift(...blank());
   const type = i => nodes.find(n => n.id === i)?.type;
   return { nodes, links: g.links.filter(l => Array.isArray(l) && type(l[1]) && TYPES[type(l[0])]?.to.includes(type(l[1]))) };
 }
 
-export function challenge(app, c, ctx) {
-  let g = load(ctx.saved), selected = null, result = null, timer = 0, hints = 0, showGrid = true;
-  app.innerHTML = `<div class="work wrap">
-    <aside class="brief">
-      ${ctx.back}
-      <h1 tabindex="-1">${ctx.title ?? c.title}</h1>
-      <p>${ctx.brief ?? c.brief}</p>
-      <table><caption>${t('sdPeakTable')}</caption><tbody>${kindsList().filter(([k]) => c.traffic[k]).map(([k, name]) => `<tr><th scope="row">${name}</th><td>${num(c.traffic[k])}</td></tr>`).join('')}</tbody></table>
-      <ul>${c.notes.map(n => `<li>${n}</li>`).join('')}</ul>
-      <ol class="hints" aria-live="polite"></ol>
-      <button type="button" class="btn ghost" data-do="hint">${t('sdHint')}</button>
-    </aside>
-    <section class="bench" aria-label="Architecture canvas">
+function capBar(limit, need) {
+  const max = Math.max(limit, need, 1) * 1.15;
+  const suc = Math.min(100, (limit / max) * 100);
+  const can = need > 0 ? Math.min(100, (need / max) * 100) : 0;
+  return `<div class="cap" aria-hidden="true"><i style="width:${suc.toFixed(1)}%"></i>${can ? `<em style="left:${can.toFixed(1)}%"></em>` : ''}</div>`;
+}
+
+function chaosGoals(broken, br, c) {
+  const { goals, peakMin } = c;
+  const list = [
+    { key: 'success', label: 'Phục vụ được', want: '99%', got: pctStr(br.success), ok: br.success >= GOOD },
+    { key: 'latency', label: 'Độ trễ trung bình', want: `≤ ${goals.latency} ms`, got: br.served ? `${num(br.latency)} ms` : t('sdNone'), ok: br.served > 0 && Math.round(br.latency) <= goals.latency },
+    { key: 'cost', label: 'Chi phí mỗi tháng', want: `≤ $${num(goals.cost)}`, got: `$${num(costOf(broken))}`, ok: costOf(broken) <= goals.cost },
+  ];
+  if (goals.drain) {
+    const m = drainMinutes(br, peakMin);
+    list.push({ key: 'drain', label: 'Làm hết việc tồn', want: `≤ ${goals.drain} phút`, got: m === Infinity ? 'không bao giờ' : `${num(m)} phút`, ok: m <= goals.drain });
+  }
+  if (goals.survive) {
+    list.push({ key: 'survive', label: 'Khi hỏng một máy', want: '99%', got: pctStr(br.success), ok: br.success >= GOOD });
+  }
+  return list;
+}
+
+export function challenge(root, c, ctx) {
+  const embedded = !!ctx.embedded;
+  let g = load(ctx.saved, c.starter), selected = null, result = null, chaosGraph = null, timer = 0, hints = 0, showGrid = true;
+  const need = sum(c.traffic);
+  const noteText = Array.isArray(c.notes) ? c.notes.join(' ') : '';
+  const heading = embedded
+    ? `<div class="sd-brief-top">${c.level ? `<span class="sd-diff">${c.level}</span>` : ''}${c.source ? `<span class="sd-src">${c.source}</span>` : ''}</div><h2>${ctx.title ?? c.title}</h2>`
+    : `<h1 tabindex="-1">${ctx.title ?? c.title}</h1>`;
+
+  root.innerHTML = `<div class="work${embedded ? ' is-embedded' : ' wrap'}">
+    ${embedded ? '' : (ctx.back ?? '')}
+    <header class="brief">
+      <div>
+        ${heading}
+        <p>${ctx.brief ?? c.brief}${noteText ? ` ${noteText}` : ''} <button type="button" data-do="hint">${t('sdShowHint')}</button></p>
+        <ol class="hints" aria-live="polite" hidden></ol>
+      </div>
+      <dl class="loads" aria-label="${t('sdPeakTable')}">${kindsList().filter(([k]) => c.traffic[k]).map(([k, name]) => `<div><dt>${name}</dt><dd>${num(c.traffic[k])}<small>/${t('sdUnitSec')}</small></dd></div>`).join('')}</dl>
+    </header>
+    <section class="bench" aria-label="${t('sdCanvasAria')}">
       <div class="tools">
-        <div class="parts" role="group">${c.parts.map(tKey => `<button type="button" data-add="${tKey}" title="${TYPES[tKey].info}">${TYPES[tKey].name}<small>$${TYPES[tKey].cost}</small></button>`).join('')}</div>
+        <div class="parts" role="group">${c.parts.map(tKey => `<button type="button" data-add="${tKey}" title="${TYPES[tKey].info}">${glyph(tKey)}<b>${TYPES[tKey].name}</b><small>$${TYPES[tKey].cost}</small></button>`).join('')}</div>
         <div class="run">
-          <button type="button" class="btn ghost active-toggle" data-do="grid" aria-pressed="true">${t('sdGrid')}</button>
-          <button type="button" class="btn ghost" data-do="clear">${t('sdClear')}</button>
-          <button type="button" class="btn" data-do="run">${t('sdRun')}</button>
+          <button type="button" class="btn" data-do="chaos" title="${t('sdChaosTip')}">${t('sdChaos')}</button>
+          <button type="button" class="btn go" data-do="run">${t('sdRun')}</button>
         </div>
       </div>
-      <div class="screen editor"><svg role="group" aria-label="Sơ đồ kiến trúc của bạn"></svg></div>
-      <div class="inspector"></div>
-      <div class="verdict" aria-live="polite"></div>
-      <div class="answer"></div>
+      <div class="editor">
+        <div class="cuon"><svg role="group" aria-label="${t('sdCanvasAria')}"></svg></div>
+        <div class="corner">
+          <button type="button" data-do="grid" aria-pressed="true">${t('sdGrid')}</button>
+          ${c.starter ? `<button type="button" data-do="starter">${t('sdResetStarter')}</button>` : ''}
+          <button type="button" data-do="clear">${t('sdClear')}</button>
+        </div>
+      </div>
+      <div class="dock">
+        <div class="inspector"></div>
+        <div class="verdict" aria-live="polite"></div>
+      </div>
     </section>
+    <ul class="diag-more" hidden></ul>
+    <section class="answer"></section>
+    <div class="sd-done-slot"></div>
   </div>`;
-  const svg = $('svg', app);
+
+  const svg = $('.cuon > svg', root);
+  const cuon = $('.cuon', root);
+  const verdictEl = $('.verdict', root);
+  const diagEl = $('.diag-more', root);
   mount(svg, `0 0 ${W} ${H}`);
 
-  const paint = () => draw(svg, g, result, { selected, editable: true });
-  const goals = list => `<ul class="goals">${list.map(x => `<li class="${x.ok === undefined ? '' : x.ok ? 'pass' : 'fail'}"><span>${x.label}</span><b>${x.got ?? x.want}</b><small>${x.ok === undefined ? 'mục tiêu' : `${x.ok ? 'Đạt' : 'Chưa đạt'}, cần ${x.want}`}</small></li>`).join('')}</ul>`;
-  const target = () => goals(grade(g, c).list.map(x => ({ label: x.label, want: x.want })));
+  const paint = () => draw(svg, chaosGraph ?? g, result, { selected, editable: true, parts: c.parts });
+
+  function scrollToNode(id) {
+    if (!cuon || cuon.scrollWidth <= cuon.clientWidth + 2) return;
+    const n = g.nodes.find(x => x.id === id);
+    if (!n) return;
+    const cx = (n.x / W) * svg.clientWidth;
+    cuon.scrollTo({ left: Math.max(0, cx - cuon.clientWidth / 2), behavior: calm() ? 'auto' : 'smooth' });
+  }
+
+  function renderDiag(notes) {
+    if (!notes || !notes.length) {
+      diagEl.hidden = true;
+      diagEl.innerHTML = '';
+      return;
+    }
+    diagEl.hidden = false;
+    diagEl.innerHTML = notes.slice(0, 4).map(n => `<li>${n}</li>`).join('');
+  }
+
+  function renderVerdict({ cls = '', title, sub, limit = 0, showMark = false, list, extraNotes = [] }) {
+    verdictEl.removeAttribute('aria-busy');
+    verdictEl.className = `verdict${cls ? ` ${cls}` : ''}`;
+    verdictEl.style.setProperty('--n', String(list.length));
+    verdictEl.innerHTML = `<div><h2>${title}</h2><p>${sub}</p>${showMark ? capBar(limit, need) : '<div class="cap" aria-hidden="true"><i style="width:0%"></i></div>'}</div>
+      ${list.map(x => {
+        const state = x.ok === undefined ? '' : x.ok ? 'pass' : 'fail';
+        const small = x.ok === undefined ? t('sdTarget') : `${x.ok ? t('edPass') : t('sdFailLabel')}, ${t('sdNeedLabel')} ${x.want}`;
+        return `<div class="goal${state ? ` ${state}` : ''}"><span>${x.label}</span><b>${x.got ?? x.want}</b><small>${small}</small></div>`;
+      }).join('')}`;
+    renderDiag(extraNotes);
+  }
+
+  function renderIdleVerdict() {
+    const base = grade(g, c).list.map(x => ({ label: x.label, want: x.want }));
+    renderVerdict({
+      title: t('sdNotRun'),
+      sub: t('sdNeedCapLine', { need: num(need) }),
+      list: base,
+    });
+  }
 
   function answer(passed) {
-    $('.answer', app).innerHTML = `<details ${passed ? 'open' : ''}><summary>${passed ? t('sdWhySol') : t('sdShowSol')}</summary><p>${c.why}</p><button type="button" class="btn ghost" data-do="solve">${t('sdLoadSol')}</button></details>
-      ${passed ? `<h2>Follow-up</h2>${c.followups.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}<div class="end is-done"><p><b>${t('sdPassedBanner')}</b></p>${ctx.next}</div>` : ''}`;
+    const ansEl = $('.answer', root);
+    const doneEl = $('.sd-done-slot', root);
+    const hasFu = Array.isArray(c.followups) && c.followups.length > 0;
+    if (passed) {
+      ansEl.classList.toggle('is-single', !hasFu);
+      ansEl.innerHTML = `<div><h2>${t('sdWhySol')}</h2><p>${c.why}</p><p class="answer-act"><button type="button" class="btn" data-do="solve">${t('sdLoadSol')}</button></p></div>
+        ${hasFu ? `<div><h2>${t('sdFollowup')}</h2>${c.followups.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>` : ''}`;
+    } else {
+      ansEl.classList.add('is-single');
+      ansEl.innerHTML = `<div class="answer-peek"><details><summary>${t('sdShowSol')}</summary><p>${c.why}</p><p class="answer-act"><button type="button" class="btn" data-do="solve">${t('sdLoadSol')}</button></p></details></div>`;
+    }
+    doneEl.innerHTML = passed && !embedded
+      ? `<div class="end is-done"><p><b>${t('sdPassedBanner')}</b></p>${ctx.next ?? ''}</div>`
+      : '';
   }
+
   function changed() {
     clearInterval(timer);
     result = null;
+    chaosGraph = null;
     ctx.keep(g);
-    $('.verdict', app).innerHTML = target();
+    renderIdleVerdict();
     paint();
     inspect();
   }
+
   function inspect() {
-    const box = $('.inspector', app), n = g.nodes.find(x => x.id === selected), road = g.links.find(l => l.join('>') === selected);
+    const box = $('.inspector', root), n = g.nodes.find(x => x.id === selected), road = g.links.find(l => l.join('>') === selected);
     const keep = box.contains(document.activeElement) ? document.activeElement.dataset : null;
     if (road) {
       const [a, b] = road.map(i => label(g.nodes.find(x => x.id === i)));
-      box.innerHTML = `<p><b>${a} tới ${b}</b></p><button type="button" class="btn ghost" data-cut="${selected}">Bỏ đường này</button>`;
-    } else if (!n) box.innerHTML = '<p>Bấm một khối ở hàng trên để thêm. Kéo từ chấm tròn bên phải khối này sang khối khác để nối. Rê chuột lên một khối để xem luồng vào/ra.</p>';
-    else {
-      const T = TYPES[n.type], targets = g.nodes.filter(x => T.to.includes(x.type));
+      box.innerHTML = `<p><b>${a} ${t('sdToWord')} ${b}</b></p><button type="button" class="bo" data-cut="${selected}">${t('sdCutLink')}</button>`;
+    } else if (!n) {
+      box.innerHTML = `<p>${t('sdInspectHint')}</p>`;
+    } else {
+      const T = TYPES[n.type];
+      const allowedTo = T.to.filter(tk => c.parts.includes(tk));
+      const targets = g.nodes.filter(x => allowedTo.includes(x.type));
       const linked = x => g.links.some(([a, b]) => a === n.id && b === x.id);
-      box.innerHTML = `<p><b>${label(n)}</b> ${T.info}</p>
-        ${T.many ? `<div class="stepper"><button type="button" data-step="-1" aria-label="Bớt một máy">−</button><input type="number" min="1" max="${MAX_COUNT}" value="${n.count}" aria-label="Số lượng"><button type="button" data-step="1" aria-label="Thêm một máy">+</button><span>${T.unit ?? 'máy'}</span></div>` : ''}
-        ${T.to.length ? `<div class="links" role="group" aria-label="Nối tới"><span>Nối tới</span>${targets.length ? targets.map(x => `<button type="button" data-link="${x.id}" aria-pressed="${linked(x)}">${label(x)}</button>`).join('') : `<em>chưa có khối phù hợp trên bảng (${T.to.filter(t => c.parts.includes(t)).map(t => TYPES[t].name).join(', ')})</em>`}</div>` : ''}
-        ${n.type === 'client' ? '' : '<button type="button" class="btn ghost" data-do="remove">Bỏ khối</button>'}`;
+      box.innerHTML = `<p><b>${label(n)}</b>${T.info}</p>
+        ${T.many ? `<div class="stepper"><button type="button" data-step="-1" aria-label="${t('sdLessMachine')}">−</button><input type="number" min="1" max="${MAX_COUNT}" value="${n.count}" aria-label="${t('sdCountAria')}"><button type="button" data-step="1" aria-label="${t('sdMoreMachine')}">+</button></div><span>${T.unit ?? t('sdUnitMachine')}</span>` : ''}
+        ${allowedTo.length ? `<div class="links" role="group" aria-label="${t('sdLinkTo')}"><span>${t('sdLinkTo')}</span>${targets.length ? targets.map(x => `<button type="button" data-link="${x.id}" aria-pressed="${linked(x)}">${label(x)}</button>`).join('') : `<em>${t('sdNoTargetYet', { list: allowedTo.map(tk => TYPES[tk].name).join(', ') })}</em>`}</div>` : ''}
+        ${n.type === 'client' ? '' : `<button type="button" class="bo" data-do="remove">${t('sdRemove')}</button>`}`;
     }
     if (keep) {
       const key = Object.keys(keep)[0];
       if (key) $(`[data-${key}="${keep[key]}"]`, box)?.focus();
     }
   }
-  const select = s => { selected = s; paint(); inspect(); };
+
+  const select = s => {
+    selected = s;
+    paint();
+    inspect();
+    if (s && !s.includes('>')) scrollToNode(s);
+  };
+
   function remove(i) {
     if (i === 'client') return;
     g = { nodes: g.nodes.filter(n => n.id !== i), links: g.links.filter(l => !l.includes(i)) };
     if (selected === i) selected = null;
     changed();
   }
-  function say(text) { $('.inspector', app).innerHTML = `<p class="note" role="status">${text}</p>`; }
+
+  function say(text) { $('.inspector', root).innerHTML = `<p class="note" role="status">${text}</p>`; }
+
   function link(a, b) {
     const type = i => g.nodes.find(n => n.id === i).type;
     if (!TYPES[type(a)].to.includes(type(b))) {
-      if (!TYPES[type(b)].to.includes(type(a))) return say(`${TYPES[type(a)].name} không nối với ${TYPES[type(b)].name}. ${TYPES[type(a)].name} nối tới được: ${TYPES[type(a)].to.map(t => TYPES[t].name).join(', ') || 'không khối nào, vì đây là điểm cuối'}.`);
+      if (!TYPES[type(b)].to.includes(type(a))) return say(`${TYPES[type(a)].name} không nối với ${TYPES[type(b)].name}. ${TYPES[type(a)].name} nối tới được: ${TYPES[type(a)].to.map(tk => TYPES[tk].name).join(', ') || 'không khối nào, vì đây là điểm cuối'}.`);
       [a, b] = [b, a];
     }
     if (!g.links.some(l => l[0] === a && l[1] === b)) g.links = [...g.links, [a, b]];
     changed();
   }
+
   function setCount(n, v) { n.count = Math.max(1, Math.min(MAX_COUNT, Math.round(v) || 1)); changed(); }
 
   function verdict() {
-    const { result: r, list, passed } = grade(g, c), limit = limitOf(g, c.traffic), need = sum(c.traffic);
+    chaosGraph = null;
+    const { result: r, list, passed } = grade(g, c), limit = limitOf(g, c.traffic);
     result = r;
     paint();
     const notes = diagnose(g, r), weak = list.find(x => x.key === 'survive' && !x.ok);
     if (weak && r.success >= GOOD && weak.node) notes.unshift(`Hỏng một ${label(weak.node)} thì chỉ còn phục vụ được ${weak.got}.`);
     if (passed) ctx.pass();
-    $('.verdict', app).innerHTML = `<div class="outcome ${passed ? 'pass' : 'fail'}">
-        ${dialHtml(limit, need, passed, r.success >= GOOD)}
-        <div><h2>${passed ? 'Đạt. Kiến trúc này chịu được đề.' : r.success >= GOOD ? 'Đứng vững, nhưng chưa đạt hết mục tiêu.' : 'Sập rồi.'}</h2>
-        <p>${limit ? `Chịu được tới ${num(limit)} request/giây, đề cần ${num(need)}.` : 'Chưa phục vụ được request nào trọn vẹn.'}</p>
-        ${notes.length ? `<ul>${notes.slice(0, 4).map(n => `<li>${n}</li>`).join('')}</ul>` : ''}</div></div>${goals(list)}`;
+
+    const title = passed ? t('sdVerdictPass') : r.success >= GOOD ? t('sdVerdictWarn') : t('sdVerdictCrash');
+    const sub = passed
+      ? t('sdOutcomeCap', { limit: num(limit), need: num(need) })
+      : (notes[0] || (limit ? t('sdOutcomeCap', { limit: num(limit), need: num(need) }) : t('sdOutcomeZero')));
+    const extraNotes = passed ? notes : notes.slice(1);
+
+    renderVerdict({
+      cls: passed ? 'is-pass' : 'is-fail',
+      title,
+      sub,
+      limit,
+      showMark: true,
+      list,
+      extraNotes,
+    });
     answer(passed);
-    $('.verdict', app).scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+    if (isMobile()) verdictEl.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
   }
+
+  function runChaos() {
+    clearInterval(timer);
+    const w = worstBreak(g, c.traffic);
+    if (!w.node) {
+      say(t('sdChaosNoNode'));
+      return;
+    }
+    const broken = breakOne(g, w.node.id);
+    const br = simulate(broken, c.traffic);
+    const limit = limitOf(broken, c.traffic);
+    const ok = br.success >= GOOD;
+    const hitNode = broken.nodes.find(x => (x.down ?? 0) > (g.nodes.find(y => y.id === x.id)?.down ?? 0));
+    const singleDead = !!(hitNode && alive(hitNode) === 0);
+
+    chaosGraph = broken;
+    result = br;
+    paint();
+
+    let title, sub, extraNotes = [];
+    if (singleDead) {
+      title = t('sdChaosCrashTitle', { node: label(w.node) });
+      sub = t('sdChaosSingleMachine');
+    } else if (ok) {
+      title = t('sdChaosAliveTitle', { node: label(w.node) });
+      sub = t('sdOutcomeCap', { limit: num(limit), need: num(need) });
+      extraNotes = diagnose(broken, br);
+    } else {
+      const cNotes = diagnose(broken, br);
+      title = t('sdChaosCrashTitle', { node: label(w.node) });
+      sub = cNotes[0] || t('sdOutcomeCap', { limit: num(limit), need: num(need) });
+      extraNotes = cNotes.slice(1);
+    }
+
+    renderVerdict({
+      cls: ok ? 'is-pass' : 'is-fail',
+      title,
+      sub,
+      limit,
+      showMark: true,
+      list: chaosGoals(broken, br, c),
+      extraNotes,
+    });
+    if (isMobile()) verdictEl.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+  }
+
   function run() {
     clearInterval(timer);
+    chaosGraph = null;
     if (calm()) return verdict();
-    const start = performance.now(), T = 2400;
+    verdictEl.setAttribute('aria-busy', 'true');
+    const h2 = $('h2', verdictEl);
+    const start = performance.now(), T = 1800;
     timer = setInterval(() => {
-      const t = Math.min(1, (performance.now() - start) / T);
-      if (t === 1) { clearInterval(timer); return verdict(); }
-      result = simulate(g, c.traffic, Math.max(0.01, t));
+      const p = Math.min(1, (performance.now() - start) / T);
+      if (p === 1) { clearInterval(timer); return verdict(); }
+      if (h2) h2.textContent = t('sdRamping', { pct: Math.round(p * 100) });
+      result = simulate(g, c.traffic, Math.max(0.01, p));
       paint();
     }, 40);
   }
 
-  edit(svg, () => g, { select, link, remove, move: () => { paint(); ctx.keep(g); } });
-  wireHover(svg, () => g, () => selected);
-  $('.work', app).onclick = e => {
+  edit(svg, () => g, { select, link, remove, move: () => { chaosGraph = null; paint(); ctx.keep(g); } });
+  wireHover(svg, () => chaosGraph ?? g);
+  $('.work', root).onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset, n = g.nodes.find(x => x.id === selected);
@@ -244,34 +384,114 @@ export function challenge(app, c, ctx) {
       g.nodes = [...g.nodes, { id: nid, type: d.add, count: 1, ...freeSpot(g, d.add) }];
       selected = nid;
       changed();
+      scrollToNode(nid);
     } else if (d.link) {
       if (g.links.some(l => l[0] === selected && l[1] === d.link)) { g.links = g.links.filter(l => !(l[0] === selected && l[1] === d.link)); changed(); } else link(selected, d.link);
     } else if (d.cut) { g.links = g.links.filter(l => l.join('>') !== d.cut); selected = null; changed(); }
     else if (d.step) setCount(n, n.count + +d.step);
     else if (d.do === 'remove') remove(selected);
     else if (d.do === 'run') run();
+    else if (d.do === 'chaos') runChaos();
     else if (d.do === 'grid') {
       showGrid = !showGrid;
       svg.classList.toggle('no-grid', !showGrid);
       b.setAttribute('aria-pressed', String(showGrid));
-      b.classList.toggle('active-toggle', showGrid);
+    } else if (d.do === 'starter' && c.starter) {
+      g = structuredClone(c.starter);
+      selected = null;
+      changed();
     } else if (d.do === 'clear' || d.do === 'solve') {
-      if (g.nodes.length > 1 && !confirm(d.do === 'clear' ? 'Xóa hết khối trên bảng?' : 'Thay sơ đồ của bạn bằng lời giải mẫu?')) return;
+      if (g.nodes.length > 1 && !confirm(d.do === 'clear' ? t('sdConfirmClear') : t('sdConfirmSolve'))) return;
       g = d.do === 'clear' ? { nodes: blank(), links: [] } : structuredClone(c.solution);
       selected = null;
       changed();
       if (d.do === 'solve') svg.scrollIntoView({ block: 'center' });
     } else if (d.do === 'hint') {
       hints++;
-      $('.hints', app).innerHTML = c.hints.slice(0, hints).map(h => `<li>${h}</li>`).join('');
-      b.textContent = 'Gợi ý thêm';
+      const listEl = $('.hints', root);
+      listEl.hidden = false;
+      listEl.innerHTML = c.hints.slice(0, hints).map(h => `<li>${h}</li>`).join('');
+      b.textContent = t('sdHintMore');
       b.hidden = hints >= c.hints.length;
     }
   };
-  $('.inspector', app).onchange = e => { if (e.target.type === 'number') setCount(g.nodes.find(x => x.id === selected), +e.target.value); };
-  $('.verdict', app).innerHTML = target();
+  $('.inspector', root).onchange = e => { if (e.target.type === 'number') setCount(g.nodes.find(x => x.id === selected), +e.target.value); };
+  renderIdleVerdict();
   paint();
   inspect();
-  answer(false);
+  answer(!!ctx.alreadyPassed);
   return () => clearInterval(timer);
+}
+
+/* ---------- Đấu trường thực hành System Design (nhúng cuối mỗi bài học, không khung lồng khung) ---------- */
+export function arenaHtml(builds, isDoneFn) {
+  const solved = builds.filter((_, i) => isDoneFn(i)).length;
+  return `<section class="sd-arena" data-sd-arena aria-label="${t('sdArenaTitle')}">
+    <div class="sd-arena-head">
+      <div>
+        <h2>${t('sdArenaTitle')}</h2>
+        <p>${t('sdArenaSub')}</p>
+      </div>
+      <div class="sd-arena-prog" data-sd-prog>${t('sdArenaProgress', { done: solved, total: builds.length })}</div>
+    </div>
+    <div class="sd-tabs" role="tablist" aria-label="${t('sdArenaTitle')}">
+      ${builds.map((b, i) => {
+        const done = isDoneFn(i);
+        return `<button type="button" class="sd-tab${done ? ' is-done' : ''}" role="tab" data-sd-tab="${i}" aria-selected="${i === 0}">
+          <span class="sd-tab-body">
+            <b>${b.title}</b>
+            <small>${b.level ?? ''}</small>
+          </span>
+          <span class="sd-tab-check" aria-hidden="true">${done ? '✓' : ''}</span>
+        </button>`;
+      }).join('')}
+    </div>
+    <div class="sd-stage" data-sd-stage></div>
+  </section>`;
+}
+
+export function wireArena(root, builds, ctx) {
+  const stage = $('[data-sd-stage]', root);
+  const progEl = $('[data-sd-prog]', root);
+  let active = 0;
+  let leaveStage = null;
+
+  const refreshTabs = () => {
+    let solved = 0;
+    $$('[data-sd-tab]', root).forEach((btn, idx) => {
+      const done = !!ctx.isDone(idx);
+      if (done) solved++;
+      btn.classList.toggle('is-done', done);
+      btn.setAttribute('aria-selected', String(idx === active));
+      const checkEl = $('.sd-tab-check', btn);
+      if (checkEl) checkEl.textContent = done ? '✓' : '';
+    });
+    if (progEl) progEl.textContent = t('sdArenaProgress', { done: solved, total: builds.length });
+  };
+
+  const open = idx => {
+    active = idx;
+    leaveStage?.();
+    leaveStage = challenge(stage, builds[idx], {
+      embedded: true,
+      saved: ctx.getSaved(idx),
+      alreadyPassed: ctx.isDone(idx),
+      keep: g => ctx.keep(idx, g),
+      pass: () => {
+        ctx.pass(idx);
+        refreshTabs();
+      },
+    });
+    refreshTabs();
+  };
+
+  root.addEventListener('click', e => {
+    const tab = e.target.closest('[data-sd-tab]');
+    if (!tab) return;
+    const idx = +tab.dataset.sdTab;
+    if (Number.isInteger(idx) && idx !== active && builds[idx]) open(idx);
+  });
+
+  open(0);
+  return () => leaveStage?.();
 }

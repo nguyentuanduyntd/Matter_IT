@@ -23,4 +23,6 @@ for (const s of SUBJECTS) { s.km = km; km += s.lessons.length; }
 export const TOTAL = km;
 
 // Những phần phải làm đúng thì bài mới tính là xong.
-export const itemsOf = l => (l.design ? ['de'] : [...(l.tasks ?? []).map((_, i) => `t${i}`), ...(l.drills ?? []).map((_, i) => `d${i}`)]);
+export const itemsOf = l => (l.design
+  ? ['de']
+  : [...(l.tasks ?? []).map((_, i) => `t${i}`), ...(l.drills ?? []).map((_, i) => `d${i}`), ...(l.builds ?? []).map((_, i) => `b${i}`)]);

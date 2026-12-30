@@ -4,16 +4,16 @@
 // Thứ tự khai báo cũng là thứ tự tính: khối đứng trước chỉ đẩy tải cho khối đứng sau, nên đồ thị không có vòng.
 export const TYPES = {
   client: { name: 'Người dùng', to: ['cdn', 'gateway', 'lb', 'app', 'storage'], ms: 0, cost: 0, x: 88, y: 280, info: 'Nơi mọi request bắt đầu.' },
-  cdn: { name: 'CDN', to: ['gateway', 'lb', 'app', 'storage'], cap: 200000, ms: 10, cost: 50, x: 352, y: 90, info: 'Giữ bản sao ảnh, video, file tĩnh ở gần người dùng. Trả được khoảng 95% lượt tải file.' },
-  gateway: { name: 'API Gateway', to: ['lb', 'app'], cap: 50000, ms: 5, cost: 40, x: 264, y: 280, info: 'Cổng vào, giới hạn số request mỗi người. Chặn bot trước khi chúng tới app.' },
-  lb: { name: 'Load balancer', to: ['app'], cap: 50000, ms: 2, cost: 25, x: 440, y: 280, info: 'Chia đều request cho các app server còn sống.' },
-  app: { name: 'App server', to: ['cache', 'queue', 'db', 'replica', 'storage'], cap: 500, ms: 20, cost: 40, many: 1, x: 616, y: 280, info: 'Chạy code của bạn. Muốn nhiều máy cùng làm thì phía trước phải có load balancer.' },
-  cache: { name: 'Cache', to: [], cap: 40000, ms: 2, cost: 60, many: 1, x: 800, y: 120, info: 'Giữ dữ liệu hay đọc trong RAM. App hỏi cache trước, không có mới xuống database.' },
-  queue: { name: 'Hàng đợi', to: ['worker'], cap: 50000, ms: 5, cost: 30, x: 800, y: 420, info: 'Nhận việc ghi rồi trả lời người dùng ngay. Worker lấy ra làm dần.' },
-  worker: { name: 'Worker', to: ['db', 'storage'], cap: 500, ms: 0, cost: 30, many: 1, x: 1020, y: 420, info: 'Lấy việc từ hàng đợi và ghi xuống database.' },
-  db: { name: 'Database', to: ['replica'], cap: 2000, ms: 30, cost: 200, many: 1, unit: 'shard', x: 1020, y: 280, info: 'Bản gốc của dữ liệu. Tăng số lượng nghĩa là chia dữ liệu ra nhiều shard.' },
-  replica: { name: 'Read replica', to: [], cap: 2000, ms: 30, cost: 150, many: 1, x: 1020, y: 140, info: 'Bản sao chỉ để đọc. Vẫn phải chép lại mọi lệnh ghi từ database gốc.' },
-  storage: { name: 'Kho file', to: [], cap: 10000, ms: 60, cost: 20, x: 616, y: 90, info: 'Chứa ảnh, video, file lớn (kiểu S3). Rẻ hơn database rất nhiều.' },
+  cdn: { name: 'CDN', to: ['gateway', 'lb', 'app', 'storage'], cap: 200000, ms: 10, cost: 50, x: 340, y: 90, info: 'Giữ bản sao ảnh, video, file tĩnh ở gần người dùng. Trả được khoảng 95% lượt tải file.' },
+  gateway: { name: 'API Gateway', to: ['lb', 'app'], cap: 50000, ms: 5, cost: 40, x: 277, y: 280, info: 'Cổng vào, giới hạn số request mỗi người. Chặn bot trước khi chúng tới app.' },
+  lb: { name: 'Load balancer', to: ['app'], cap: 50000, ms: 2, cost: 25, x: 466, y: 280, info: 'Chia đều request cho các app server còn sống.' },
+  app: { name: 'App server', to: ['cache', 'queue', 'db', 'replica', 'storage'], cap: 500, ms: 20, cost: 40, many: 1, x: 655, y: 280, info: 'Chạy code của bạn. Muốn nhiều máy cùng làm thì phía trước phải có load balancer.' },
+  cache: { name: 'Cache', to: [], cap: 40000, ms: 2, cost: 60, many: 1, x: 844, y: 90, info: 'Giữ dữ liệu hay đọc trong RAM. App hỏi cache trước, không có mới xuống database.' },
+  queue: { name: 'Hàng đợi', to: ['worker'], cap: 50000, ms: 5, cost: 30, x: 844, y: 430, info: 'Nhận việc ghi rồi trả lời người dùng ngay. Worker lấy ra làm dần.' },
+  worker: { name: 'Worker', to: ['db', 'storage'], cap: 500, ms: 0, cost: 30, many: 1, x: 1032, y: 430, info: 'Lấy việc từ hàng đợi và ghi xuống database.' },
+  db: { name: 'Database', to: ['replica'], cap: 2000, ms: 30, cost: 200, many: 1, unit: 'shard', x: 1032, y: 280, info: 'Bản gốc của dữ liệu. Tăng số lượng nghĩa là chia dữ liệu ra nhiều shard.' },
+  replica: { name: 'Read replica', to: [], cap: 2000, ms: 30, cost: 150, many: 1, x: 1032, y: 170, info: 'Bản sao chỉ để đọc. Vẫn phải chép lại mọi lệnh ghi từ database gốc.' },
+  storage: { name: 'Kho file', to: [], cap: 10000, ms: 60, cost: 20, x: 655, y: 90, info: 'Chứa ảnh, video, file lớn (kiểu S3). Rẻ hơn database rất nhiều.' },
 };
 const ORDER = Object.keys(TYPES);
 export const MAX_COUNT = 60;

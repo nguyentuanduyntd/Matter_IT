@@ -1,6 +1,6 @@
 import { SUBJECTS, TOTAL, itemsOf } from './mon/index.js';
 import { editorHtml, esc, tableHtml, wireEditor } from './code.js';
-import { calcHtml, challenge, demoHtml, wireCalc, wireDemo } from './design.js';
+import { arenaHtml, calcHtml, challenge, demoHtml, wireArena, wireCalc, wireDemo } from './design.js';
 import { drillHtml, labHtml, wireDrill, wireLab } from './lab.js';
 import { LANGS, localize, parsePack } from './langs.js';
 import {
@@ -8,10 +8,11 @@ import {
   syncSegs, wireFloatingHeader, wireSegs, wireSpotlight,
 } from './ui.js';
 import {
-  SUPABASE_CALLBACK_URL, SUPABASE_PROVIDERS_DASHBOARD,
-  fetchLeaderboard, getAuthProvider, getCloudState, getUserAvatar, initCloud,
-  pushCode, pushGraph, pushProfile, pushProgress,
-  signIn, signInWithGoogle, signOut, signUp, syncAll, updateAccountSettings,
+  SUPABASE_CALLBACK_URL, SUPABASE_PROVIDERS_DASHBOARD, SUPABASE_WS_URL,
+  broadcastActivity, fetchLeaderboard, getAuthProvider, getCloudState, getRealtimeState, getUserAvatar, initCloud,
+  pushCode, pushGraph, pushProfile, pushProgress, reconnectRealtime,
+  sendRealtimeChat, sendRealtimePing, signIn, signInWithGoogle, signOut, signUp,
+  subscribeLeaderboardChanges, subscribeRealtime, syncAll, updateAccountSettings, updateRealtimePresence,
 } from './supabase.js';
 import {
   mountStageCanvas, wireCountUp, wireScrollReveal, wireTilt,
@@ -113,8 +114,9 @@ const countStats = () => ({
   lessons: PATH.filter(isDone).length,
   items: Object.values(me.ok).filter(Boolean).length,
 });
-const TOTAL_TASKS = SUBJECTS.reduce((sum, s) => sum + s.lessons.reduce((a, l) => a + (l.tasks?.length ?? 0) + (l.drills?.length ?? 0), 0), 0);
+const TOTAL_TASKS = SUBJECTS.reduce((sum, s) => sum + s.lessons.reduce((a, l) => a + (l.tasks?.length ?? 0) + (l.drills?.length ?? 0) + (l.builds?.length ?? 0), 0), 0);
 const TOTAL_DESIGNS = PATH.filter(p => p.l.design).length;
+const TOTAL_SD_LABS = TOTAL_DESIGNS + SUBJECTS.reduce((sum, s) => sum + s.lessons.reduce((a, l) => a + (l.builds?.length ?? 0), 0), 0);
 const DB_SUBJECT = SUBJECTS.find(s => s.id === 'database');
 const CACHE_DEMO = SUBJECTS.find(s => s.id === 'system-design')?.lessons.find(l => l.id === 'cache')?.demo;
 
@@ -148,6 +150,46 @@ function nextLink(p) {
   const n = PATH[PATH.indexOf(p) + 1];
   if (!n) return `<a class="btn" href="#/">${esc(t('backHome'))}${ICONS.arrow}</a>`;
   return `<a class="btn" href="${n.href}">${esc(n.s === p.s ? t('nextLesson', { title: nameOf(n) }) : t('nextSubject', { title: tSubject(n.s).title }))}${ICONS.arrow}</a>`;
+}
+
+/* ---------- Hiển thị trạng thái WebSocket Realtime trên thanh trên & trang đầu ---------- */
+const peerLabel = p => (p?.name ? p.name : `${t('wsGuest')} #${p?.guestTag || '0000'}`);
+function fmtClock(ts) {
+  const d = new Date(ts || Date.now());
+  const pad = n => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+function wsDotClass(status) {
+  return status === 'connected' ? 'is-on' : status === 'offline' ? 'is-off' : 'is-wait';
+}
+function syncRealtimeChrome(snap = getRealtimeState()) {
+  const navPill = document.querySelector('[data-ws-nav]');
+  const navCount = document.querySelector('[data-ws-nav-count]');
+  if (navPill && navCount) {
+    navPill.hidden = snap.status !== 'connected';
+    navCount.textContent = String(snap.onlineCount);
+  }
+  const strip = document.querySelector('[data-ws-strip]');
+  if (strip) {
+    const label = snap.status === 'connected'
+      ? `${t('wsConnected')} · ${t('wsOnlineShort', { n: snap.onlineCount })}${snap.rttMs != null ? ` · ${snap.rttMs} ms` : ''}`
+      : snap.status === 'offline' ? t('wsOffline') : t('wsConnecting');
+    strip.innerHTML = `<i class="ws-dot ${wsDotClass(snap.status)}" aria-hidden="true"></i><span>${esc(label)}</span>`;
+  }
+  const ide = document.querySelector('[data-ws-ide]');
+  if (ide) {
+    ide.classList.toggle('is-live', snap.status === 'connected');
+    ide.classList.toggle('is-off', snap.status === 'offline');
+    ide.textContent = snap.status === 'connected'
+      ? `● WS${snap.rttMs != null ? ` ${snap.rttMs}ms` : ' LIVE'}`
+      : snap.status === 'offline' ? '○ WS OFF' : '◌ WS...';
+  }
+  const bento = document.querySelector('[data-ws-bento]');
+  if (bento) {
+    bento.textContent = snap.status === 'connected'
+      ? `${t('wsConnected')} · ${t('wsOnlineShort', { n: snap.onlineCount })} ●`
+      : snap.status === 'offline' ? t('wsOffline') : t('wsConnecting');
+  }
 }
 
 /* ---------- Trang đầu (Clean-room Pro Template Stage + Live Studio + Bento + Journey + CTA) ---------- */
@@ -185,7 +227,7 @@ function home() {
           <span class="sys-sep">|</span>
           <span>${esc(t('sysStrip2', { subjects: SUBJECTS.length, total: TOTAL }))}</span>
           <span class="sys-sep">|</span>
-          <span>${esc(t('sysStrip3'))}</span>
+          <a class="sys-ws" href="#/bang-xep-hang" data-ws-strip><i class="ws-dot is-wait" aria-hidden="true"></i><span>${esc(t('wsConnecting'))}</span></a>
         </div>
 
         <div class="hero-center">
@@ -210,6 +252,7 @@ function home() {
                 <span class="ide-path">quoc-lo-it / workspace / <b>live-studio</b></span>
               </div>
               <div class="ide-right">
+                <span class="ide-badge is-ws" data-ws-ide>◌ WS...</span>
                 <span class="ide-badge is-live">● WASM READY</span>
                 <span class="ide-badge">ZERO-BUILD</span>
                 <span class="ide-badge">Ctrl+K</span>
@@ -232,7 +275,7 @@ function home() {
                 </button>
                 <button type="button" class="studio-tab" role="tab" data-studio-tab="rank" aria-selected="false">
                   <span class="studio-tab-num">04</span>
-                  <span class="studio-tab-meta"><span>${esc(t('studioTab4'))}</span><small>${esc(t('studioTab4Sub'))}</small></span>
+                  <span class="studio-tab-meta"><span>${esc(t('studioTab4'))}</span><small>${esc(t('studioTab4SubWs'))}</small></span>
                 </button>
                 <div class="studio-rail-foot"><span>Km 0 → Km ${TOTAL}</span><span>60FPS</span></div>
               </div>
@@ -280,7 +323,7 @@ function home() {
         <span class="crosshair bl" aria-hidden="true">+</span><span class="crosshair br" aria-hidden="true">+</span>
         <div class="metric-cell"><span class="metric-code">SYS.01</span><b data-count="${SUBJECTS.length}">${SUBJECTS.length}</b><span class="metric-name">${esc(t('m1Name'))}</span><small>${esc(t('m1Sub'))}</small></div>
         <div class="metric-cell"><span class="metric-code">SYS.02</span><b data-count="${TOTAL}">${TOTAL}</b><span class="metric-name">${esc(t('m2Name'))}</span><small>${esc(t('m2Sub', { n: TOTAL_TASKS }))}</small></div>
-        <div class="metric-cell"><span class="metric-code">SYS.03</span><b data-count="${TOTAL_DESIGNS}">${TOTAL_DESIGNS}</b><span class="metric-name">${esc(t('m3Name'))}</span><small>${esc(t('m3Sub'))}</small></div>
+        <div class="metric-cell"><span class="metric-code">SYS.03</span><b data-count="${TOTAL_SD_LABS}">${TOTAL_SD_LABS}</b><span class="metric-name">${esc(t('m3Name'))}</span><small>${esc(t('m3Sub'))}</small></div>
         <div class="metric-cell"><span class="metric-code">SYS.04</span><b data-count="5" data-suffix="+1">5+1</b><span class="metric-name">${esc(t('m4Name'))}</span><small>${esc(t('m4Sub'))}</small></div>
       </div>
     </section>
@@ -349,7 +392,7 @@ function home() {
         <article class="bento-tile is-wide" data-spot data-tilt>
           <div class="micro-stage">
             <div class="micro-sync"><b>PostgreSQL 17 · profiles · user_progress · user_graphs</b><span>RLS ACTIVE ●</span></div>
-            <div class="micro-sync"><b>${esc(t('b5Row2Title'))} · Google / Email OAuth</b><span>${esc(t('b5Row2Stat'))}</span></div>
+            <div class="micro-sync"><b>${esc(t('wsBentoSub'))}</b><span data-ws-bento>${esc(t('wsConnecting'))}</span></div>
           </div>
           <div>
             <h3>${esc(t('b5Title'))}</h3>
@@ -485,7 +528,9 @@ function home() {
   });
   const morphTimer = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : setInterval(() => setMorph(morphIdx + 1), 3000);
 
-  // Wire 2 Canvas nền ánh sáng + count-up + scroll-reveal + 3D tilt
+  // Wire 2 Canvas nền ánh sáng + count-up + scroll-reveal + 3D tilt + WebSocket telemetry
+  syncRealtimeChrome();
+  const offMiniLb = subscribeLeaderboardChanges(() => { if (rankLoaded) loadMiniRank(); });
   const stopHero = mountStageCanvas($('[data-stage="hero"]'), 'hero');
   const stopCta = mountStageCanvas($('[data-stage="cta"]'), 'cta');
   wireCountUp(app);
@@ -493,6 +538,7 @@ function home() {
   wireTilt(app);
 
   return () => {
+    offMiniLb();
     stopHero();
     stopCta();
     stopReveal();
@@ -563,7 +609,7 @@ function lesson(p) {
         </section>`;
       }).join('')}` : ''}
       ${l.drills ? `<h2>${esc(t('secDrills'))}</h2>${l.drills.map((d, i) => drillHtml(d, i, ok(`d${i}`))).join('')}` : ''}
-      <div class="end"></div>
+      ${l.builds?.length ? '' : '<div class="end"></div>'}
     </div>
     <nav class="beside" aria-label="${esc(ts.title)}">
       <div class="beside-head">
@@ -572,6 +618,7 @@ function lesson(p) {
       </div>
       <ol>${PATH.filter(x => x.s === s).map(x => `<li class="${isDone(x) ? 'done' : ''}"><a href="${x.href}" ${x === p ? 'aria-current="page"' : ''}>${esc(nameOf(x))}</a></li>`).join('')}</ol>
     </nav></div>
+    ${l.builds?.length ? `${arenaHtml(l.builds, i => !!ok(`b${i}`))}<div class="end"></div>` : ''}
   </article>`;
 
   const end = () => {
@@ -587,6 +634,7 @@ function lesson(p) {
     me.ok[itemKey] = 1;
     save();
     pushProgress(itemKey);
+    broadcastActivity({ lessonTitle: tl.title, subjectTitle: ts.title, route: p.href });
     header(ts.title);
     end();
     const curDone = doneIn(s);
@@ -625,10 +673,19 @@ function lesson(p) {
       },
     });
   });
+  const stopArena = l.builds?.length
+    ? wireArena($('[data-sd-arena]'), l.builds, {
+      isDone: i => !!ok(`b${i}`),
+      getSaved: i => me.graphs[`${key}#b${i}`],
+      keep: (i, g) => { const k = `${key}#b${i}`; me.graphs[k] = g; me.dirty[k] = Date.now(); save(); pushGraph(k, g); },
+      pass: i => pass(`b${i}`),
+    })
+    : null;
   end();
+  return () => stopArena?.();
 }
 
-/* ---------- Bảng xếp hạng (Supabase) ---------- */
+/* ---------- Bảng xếp hạng & Trung tâm WebSocket Realtime (Supabase) ---------- */
 function leaderboard() {
   const { user, profile } = getCloudState();
   const hidden = profile && !profile.show_on_leaderboard;
@@ -639,23 +696,84 @@ function leaderboard() {
         <h1 tabindex="-1">${esc(t('leaderboardTitle'))}</h1>
         <p class="lead">${esc(t('lbLead'))}</p>
       </div>
-      <div class="lb-actions">
-        <button type="button" class="btn ghost" data-lb-refresh>${ICONS.reset}${esc(t('lbRefresh'))}</button>
-        ${user ? '' : `<button type="button" class="btn" data-auth>${ICONS.user}${esc(t('lbSignInCta'))}</button>`}
+      ${user ? '' : `<div class="lb-actions"><button type="button" class="btn" data-auth>${ICONS.user}${esc(t('lbSignInCta'))}</button></div>`}
+    </div>
+
+    <div class="ws-bar" data-ws-bar>
+      <div class="ws-bar-meta">
+        <span class="ws-badge is-wait" data-ws-badge><i class="ws-dot is-wait" aria-hidden="true"></i><span>${esc(t('wsConnecting'))}</span></span>
+        <span class="ws-chip" data-ws-online>${esc(t('wsOnlineFull', { n: 1 }))}</span>
+        <span class="ws-chip" data-ws-rtt>${esc(t('wsRttWait'))}</span>
+        <code class="ws-endpoint" title="${esc(SUPABASE_WS_URL)}">${esc(SUPABASE_WS_URL.replace('/realtime/v1/websocket', '/realtime/v1/ws'))}</code>
+      </div>
+      <div class="ws-bar-actions">
+        <button type="button" class="btn ghost ws-ping-btn" data-ws-ping>⚡ ${esc(t('wsPingBtn'))}</button>
+        <button type="button" class="btn ghost ws-ping-btn" data-ws-reconnect hidden>${esc(t('wsReconnect'))}</button>
       </div>
     </div>
+
     ${user ? '' : `<div class="lb-banner"><span>${esc(t('lbGuestBanner'))}</span><button type="button" class="btn ghost" data-auth>${esc(t('lbGuestBtn'))}</button></div>`}
     ${hidden ? `<div class="lb-banner"><span>${esc(t('lbHiddenBanner'))}</span><button type="button" class="btn ghost" data-auth>${esc(t('lbHiddenBtn'))}</button></div>` : ''}
-    <div class="lb-card" data-lb-body><div class="lb-empty"><p>${esc(t('lbLoading'))}</p></div></div>
+
+    <div class="lb-card">
+      <div class="lb-card-head">
+        <span>POSTGRES_CHANGES // public.leaderboard_entries</span>
+        <span class="ws-sync-tag" data-ws-sync-tag><i class="ws-dot is-on" aria-hidden="true"></i>${esc(t('wsAutoSync'))}</span>
+      </div>
+      <div data-lb-body><div class="lb-empty"><p>${esc(t('lbLoading'))}</p></div></div>
+    </div>
+
+    <div class="ws-grid">
+      <section class="ws-panel" data-spot aria-label="${esc(t('wsPresenceTitle'))}">
+        <div class="ws-panel-head">
+          <div>
+            <span class="mod-code">PRESENCE // LIVE PEERS</span>
+            <h2>${esc(t('wsPresenceTitle'))}</h2>
+            <p>${esc(t('wsPresenceSub'))}</p>
+          </div>
+          <span class="ws-count-pill" data-ws-peers-count>0</span>
+        </div>
+        <ul class="ws-peers" data-ws-peers><li class="ws-feed-empty">${esc(t('wsPresenceEmpty'))}</li></ul>
+      </section>
+
+      <section class="ws-panel" data-spot aria-label="${esc(t('wsRoomTitle'))}">
+        <div class="ws-panel-head">
+          <div>
+            <span class="mod-code">BROADCAST // WEBSOCKET STREAM</span>
+            <h2>${esc(t('wsRoomTitle'))}</h2>
+            <p>${esc(t('wsRoomSub'))}</p>
+          </div>
+        </div>
+        <div class="ws-feed" data-ws-feed aria-live="polite"><p class="ws-feed-empty">${esc(t('wsFeedEmpty'))}</p></div>
+        <p class="ws-form-err" data-ws-err role="status"></p>
+        <form class="ws-form" data-ws-form>
+          <input type="text" name="msg" maxlength="200" autocomplete="off" placeholder="${esc(t('wsInputPlaceholder'))}" required>
+          <button type="submit" class="btn">${esc(t('wsSend'))}</button>
+        </form>
+      </section>
+    </div>
   </section>`;
 
   const body = $('[data-lb-body]');
-  const loadBoard = async () => {
-    body.innerHTML = `<div class="lb-empty"><p>${esc(t('lbLoading'))}</p></div>`;
+  const syncTag = $('[data-ws-sync-tag]');
+  const badgeEl = $('[data-ws-badge]');
+  const onlineEl = $('[data-ws-online]');
+  const rttEl = $('[data-ws-rtt]');
+  const peersCountEl = $('[data-ws-peers-count]');
+  const peersEl = $('[data-ws-peers]');
+  const feedEl = $('[data-ws-feed]');
+  const errEl = $('[data-ws-err]');
+  const pingBtn = $('[data-ws-ping]');
+  const reconnectBtn = $('[data-ws-reconnect]');
+  const form = $('[data-ws-form]');
+  let pulseTimer = 0;
+
+  const loadBoard = async ({ silent = false } = {}) => {
+    if (!silent) body.innerHTML = `<div class="lb-empty"><p>${esc(t('lbLoading'))}</p></div>`;
     const res = await fetchLeaderboard(50);
     if (!body.isConnected) return;
     if (!res.ok) {
-      body.innerHTML = `<div class="lb-empty"><p>${esc(res.error)}</p><button type="button" class="btn ghost" data-lb-refresh>${esc(t('lbRetry'))}</button></div>`;
+      if (!silent) body.innerHTML = `<div class="lb-empty"><p>${esc(res.error)}</p><button type="button" class="btn ghost" data-lb-refresh>${esc(t('lbRetry'))}</button></div>`;
       return;
     }
     if (!res.rows.length) {
@@ -681,8 +799,127 @@ function leaderboard() {
       </li>`;
     }).join('')}</ol>`;
   };
-  $('.lb').addEventListener('click', e => { if (e.target.closest('[data-lb-refresh]')) loadBoard(); });
+
+  function renderRealtimeHub(snap) {
+    if (!badgeEl?.isConnected) return;
+    const dot = wsDotClass(snap.status);
+    badgeEl.className = `ws-badge ${dot}`;
+    const statusText = snap.status === 'connected' ? t('wsConnected') : snap.status === 'offline' ? t('wsOffline') : t('wsConnecting');
+    badgeEl.innerHTML = `<i class="ws-dot ${dot}" aria-hidden="true"></i><span>${esc(statusText)}</span>`;
+    if (onlineEl) onlineEl.textContent = t('wsOnlineFull', { n: snap.onlineCount });
+    if (rttEl) rttEl.textContent = snap.rttMs != null ? t('wsRtt', { ms: snap.rttMs }) : t('wsRttWait');
+    if (reconnectBtn) reconnectBtn.hidden = snap.status !== 'offline';
+    if (pingBtn && !pingBtn.dataset.busy) pingBtn.disabled = snap.status !== 'connected';
+
+    const peers = snap.peers || [];
+    if (peersCountEl) peersCountEl.textContent = String(snap.onlineCount);
+    if (peersEl) {
+      peersEl.innerHTML = peers.length
+        ? peers.map(peer => {
+          const where = peer.routeLabel || peer.route || '#/';
+          const locBadge = LOCALES[peer.locale]?.short || 'VI';
+          const safeHref = /^#\//.test(peer.route) ? peer.route : '#/';
+          return `<li class="ws-peer${peer.isSelf ? ' is-self' : ''}">
+            <span class="ws-dot is-on" aria-hidden="true"></span>
+            <div class="ws-peer-main">
+              <div class="ws-peer-top"><b>${esc(peerLabel(peer))}</b>${peer.isSelf ? `<span class="lb-me">${esc(t('lbYou'))}</span>` : ''}<span class="ws-loc">${esc(locBadge)}</span></div>
+              <a class="ws-peer-route" href="${esc(safeHref)}">${esc(t('wsStudying', { where }))}</a>
+            </div>
+          </li>`;
+        }).join('')
+        : `<li class="ws-feed-empty">${esc(t('wsPresenceEmpty'))}</li>`;
+    }
+
+    if (feedEl) {
+      const items = snap.feed || [];
+      const atBottom = feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 48;
+      feedEl.innerHTML = items.length
+        ? items.map(ev => {
+          const clock = `<span class="ws-ev-time">${fmtClock(ev.ts)}</span>`;
+          if (ev.kind === 'chat') {
+            return `<div class="ws-ev is-chat${ev.isSelf ? ' is-self' : ''}">
+              ${clock}
+              <div class="ws-ev-body"><b>${esc(peerLabel(ev))}:</b> <span>${esc(ev.text)}</span></div>
+            </div>`;
+          }
+          if (ev.kind === 'activity') {
+            const safeHref = /^#\//.test(ev.route) ? ev.route : '#/';
+            return `<div class="ws-ev is-activity">
+              ${clock}
+              <div class="ws-ev-body"><span class="ws-ev-tag">LIVE</span> <a href="${esc(safeHref)}">${esc(t('wsEvPass', { name: peerLabel(ev), lesson: ev.lessonTitle }))}</a></div>
+            </div>`;
+          }
+          if (ev.kind === 'db') {
+            return `<div class="ws-ev is-db">
+              ${clock}
+              <div class="ws-ev-body"><span class="ws-ev-tag">DB</span> <span>${esc(t('wsEvDb', { event: ev.event }))}</span></div>
+            </div>`;
+          }
+          return `<div class="ws-ev is-ping">
+            ${clock}
+            <div class="ws-ev-body"><span class="ws-ev-tag">RTT</span> <span>${esc(t('wsEvPing', { ms: ev.ms }))}</span></div>
+          </div>`;
+        }).join('')
+        : `<p class="ws-feed-empty">${esc(t('wsFeedEmpty'))}</p>`;
+      if (atBottom) feedEl.scrollTop = feedEl.scrollHeight;
+    }
+  }
+
+  $('.lb').addEventListener('click', async e => {
+    if (e.target.closest('[data-lb-refresh]')) { loadBoard(); return; }
+    if (e.target.closest('[data-ws-reconnect]')) { reconnectRealtime(); return; }
+    if (e.target.closest('[data-ws-ping]')) {
+      if (pingBtn.dataset.busy) return;
+      pingBtn.dataset.busy = '1';
+      pingBtn.disabled = true;
+      pingBtn.textContent = `⚡ ${t('wsPinging')}`;
+      if (errEl) errEl.textContent = '';
+      const res = await sendRealtimePing({ silent: false });
+      if (!pingBtn.isConnected) return;
+      delete pingBtn.dataset.busy;
+      pingBtn.disabled = getRealtimeState().status !== 'connected';
+      pingBtn.textContent = `⚡ ${t('wsPingBtn')}`;
+      if (!res.ok && errEl) errEl.textContent = res.error || t('wsSendErr');
+    }
+  });
+
+  form?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const input = form.elements.msg;
+    const text = String(input?.value ?? '').trim();
+    if (!text) return;
+    if (errEl) errEl.textContent = '';
+    const res = await sendRealtimeChat(text);
+    if (!form.isConnected) return;
+    if (res.ok) {
+      input.value = '';
+      input.focus();
+    } else if (errEl && res.error) {
+      errEl.textContent = res.error;
+    }
+  });
+
+  const offRt = subscribeRealtime(renderRealtimeHub);
+  const offLb = subscribeLeaderboardChanges(() => {
+    loadBoard({ silent: true });
+    if (syncTag?.isConnected) {
+      syncTag.classList.add('is-pulse');
+      syncTag.innerHTML = `<i class="ws-dot is-on" aria-hidden="true"></i>${esc(t('wsSyncedPulse'))}`;
+      clearTimeout(pulseTimer);
+      pulseTimer = setTimeout(() => {
+        if (!syncTag.isConnected) return;
+        syncTag.classList.remove('is-pulse');
+        syncTag.innerHTML = `<i class="ws-dot is-on" aria-hidden="true"></i>${esc(t('wsAutoSync'))}`;
+      }, 2600);
+    }
+  });
+
   loadBoard();
+  return () => {
+    offRt();
+    offLb();
+    clearTimeout(pulseTimer);
+  };
 }
 
 /* ---------- Modal Đăng nhập & Tài khoản Supabase ---------- */
@@ -908,6 +1145,7 @@ function syncChromeI18n() {
     b.setAttribute('aria-checked', String(b.dataset.setLocale === getLocale()));
   });
   updateAuthButton(getCloudState());
+  syncRealtimeChrome();
 }
 
 function mountLanguageMenu() {
@@ -981,7 +1219,8 @@ function route(first) {
   leave = null;
   if (location.hash === '#/bang-xep-hang') {
     header(t('leaderboardTitle'));
-    leaderboard();
+    leave = leaderboard();
+    updateRealtimePresence({ route: '#/bang-xep-hang', routeLabel: t('leaderboardTitle'), locale: getLocale() });
     wireSegs(app);
     wireSpotlight(app);
     document.title = `${t('leaderboardTitle')} - ${t('brand')}`;
@@ -1002,11 +1241,23 @@ function route(first) {
       title: tl.title, brief: tl.lead,
       back: `<a class="back" href="#/mon/${s.id}">${esc(ts.title)}</a>`, saved: me.graphs[p.key], next: nextLink(p),
       keep: g => { me.graphs[p.key] = g; me.dirty[p.key] = Date.now(); save(); pushGraph(p.key, g); },
-      pass: () => { const k = `${p.key}#de`; me.ok[k] = 1; save(); pushProgress(k); header(ts.title); },
+      pass: () => {
+        const k = `${p.key}#de`;
+        me.ok[k] = 1;
+        save();
+        pushProgress(k);
+        broadcastActivity({ lessonTitle: tl.title, subjectTitle: ts.title, route: p.href });
+        header(ts.title);
+      },
     });
-  } else if (p) lesson(p);
+  } else if (p) leave = lesson(p);
   else if (s) subject(s);
   else leave = home();
+  updateRealtimePresence({
+    route: p ? p.href : s ? `#/mon/${s.id}` : '#/',
+    routeLabel: p ? `${ts.title} · ${nameOf(p)}` : ts ? ts.title : t('homeCrumb'),
+    locale: getLocale(),
+  });
   wireSegs(app);
   wireSpotlight(app);
   const h1 = $('h1');
@@ -1019,6 +1270,7 @@ function route(first) {
 }
 
 try { await load(me.lang); lang = me.lang; } catch { /* không tải được thì hiện bản Python, lần sau mở lại vẫn thử ngôn ngữ đã chọn */ }
+subscribeRealtime(syncRealtimeChrome);
 addEventListener('hashchange', route);
 route(true);
 

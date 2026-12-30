@@ -62,8 +62,31 @@ const legal = (g, where) => g.links.forEach(([a, b]) => {
   assert.ok(TYPES[type(a)]?.to.includes(type(b)), `${where}: ${a} không nối được tới ${b}`);
 });
 for (const c of Object.values(CHALLENGES)) legal(c.solution, c.title);
+let sdBuilds = 0;
 for (const l of Object.values(LESSONS)) {
-  assert.ok(l.drills?.length, `${l.title}: thiếu bài thực hành`);
+  assert.ok(l.builds?.length >= 5 && l.builds.length <= 10, `${l.title}: mỗi bài System Design phải có 5-10 bài thực hành dựng hệ thống (hiện có ${l.builds?.length ?? 0})`);
+  for (const [idx, b] of l.builds.entries()) {
+    sdBuilds++;
+    const tag = `${l.title} / Đề ${idx + 1}: ${b.title}`;
+    legal(b.solution, tag);
+    if (b.starter) {
+      legal(b.starter, `${tag} (starter)`);
+      assert.ok(!grade(b.starter, b).passed, `${tag}: sơ đồ lỗi ban đầu không được đạt sẵn`);
+    }
+    assert.ok(grade(b.solution, b).passed, `${tag}: lời giải mẫu phải đạt`);
+    assert.ok(!grade(graph('client', ''), b).passed, `${tag}: bảng trống không được đạt`);
+    for (const scale of [0.2, 1, 2.5]) {
+      const r = simulate(b.solution, b.traffic, scale), t = b.traffic;
+      near(r.served + r.lost.reduce((s, x) => s + x.n, 0), ((t.read ?? 0) + (t.write ?? 0) + (t.file ?? 0)) * scale, tag);
+    }
+    for (const n of b.solution.nodes) {
+      assert.ok(n.type === 'client' || b.parts.includes(n.type), `${tag}: thiếu ${n.type} trong parts`);
+      if (n.type === 'client') continue;
+      const without = { nodes: b.solution.nodes.filter(x => x !== n), links: b.solution.links.filter(lk => !lk.includes(n.id)) };
+      assert.ok(!grade(without, b).passed, `${tag}: bỏ ${n.type} mà vẫn đạt`);
+    }
+    assert.ok(b.hints?.length >= 2 && b.why && b.brief, `${tag}: thiếu đề bài/gợi ý/giải thích`);
+  }
   if (!l.demo) continue;
   const limits = l.demo.variants.map(v => { legal(v.graph, l.title); return Math.round(limitOf(v.graph, v.traffic ?? l.demo.traffic) / 50); });
   assert.ok(new Set(limits).size > 1, `${l.title}: các cách cho kết quả như nhau (${limits})`);
@@ -109,4 +132,4 @@ assert.equal(py.status, 0, py.stderr);
 const bad = JSON.parse(py.stdout).flatMap((r, i) => (jobs[i].expect(r) ? [] : [`${jobs[i].where}\n  ${JSON.stringify(r)}`]));
 assert.deepEqual(bad, [], bad.join('\n'));
 
-console.log(`Đạt: ${SUBJECTS.length} môn, ${TOTAL} bài, ${tasks} bài tập code, ${drills} bài thực hành chuyên ngành, ${STAGES.length} đề thiết kế, ${jobs.length} lần chạy thử.`);
+console.log(`Đạt: ${SUBJECTS.length} môn, ${TOTAL} bài, ${tasks} bài tập code, ${drills} bài thực hành chuyên ngành, ${STAGES.length} đề tổng hợp + ${sdBuilds} bài dựng & bắn tải System Design, ${jobs.length} lần chạy thử.`);
