@@ -2,7 +2,7 @@
 import { GOOD, MAX_COUNT, TYPES, alive, breakOne, costOf, diagnose, drainMinutes, grade, graph, limitOf, num, simulate, worstBreak } from './sim.js';
 import { H, W, draw, edit, freeSpot, glyph, mount, spread, wireHover } from './board.js';
 import { t } from './i18n.js';
-import { syncSegs, wireSegs } from './ui.js';
+import { askConfirm, syncSegs, wireSegs } from './ui.js';
 
 const $ = (sel, root) => root.querySelector(sel);
 const $$ = (sel, root) => [...root.querySelectorAll(sel)];
@@ -374,7 +374,7 @@ export function challenge(root, c, ctx) {
 
   edit(svg, () => g, { select, link, remove, move: () => { chaosGraph = null; paint(); ctx.keep(g); } });
   wireHover(svg, () => chaosGraph ?? g);
-  $('.work', root).onclick = e => {
+  $('.work', root).onclick = async e => {
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset, n = g.nodes.find(x => x.id === selected);
@@ -401,11 +401,21 @@ export function challenge(root, c, ctx) {
       selected = null;
       changed();
     } else if (d.do === 'clear' || d.do === 'solve') {
-      if (g.nodes.length > 1 && !confirm(d.do === 'clear' ? t('sdConfirmClear') : t('sdConfirmSolve'))) return;
-      g = d.do === 'clear' ? { nodes: blank(), links: [] } : structuredClone(c.solution);
+      const isClear = d.do === 'clear';
+      if (g.nodes.length > 1) {
+        const ok = await askConfirm({
+          title: isClear ? t('sdConfirmClear') : t('sdConfirmSolve'),
+          message: isClear ? t('sdConfirmClearDesc') : t('sdConfirmSolveDesc'),
+          confirmText: isClear ? t('sdClear') : t('sdConfirmSolveBtn'),
+          cancelText: t('sdCancel'),
+          danger: isClear,
+        });
+        if (!ok || !svg.isConnected) return;
+      }
+      g = isClear ? { nodes: blank(), links: [] } : structuredClone(c.solution);
       selected = null;
       changed();
-      if (d.do === 'solve') svg.scrollIntoView({ block: 'center' });
+      if (!isClear) svg.scrollIntoView({ block: 'center' });
     } else if (d.do === 'hint') {
       hints++;
       const listEl = $('.hints', root);

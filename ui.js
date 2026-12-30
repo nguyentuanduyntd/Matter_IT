@@ -282,3 +282,58 @@ export function mountCommandMenu(getEntries) {
 }
 
 export function foldText(s) { return fold(s); }
+
+/* ---------- Hộp xác nhận gọn đẹp thay cho window.confirm() mặc định ---------- */
+let cfDialog = null;
+let cfResolve = null;
+
+export function askConfirm({ title = '', message = '', confirmText = 'OK', cancelText = 'Cancel', danger = false } = {}) {
+  if (typeof document === 'undefined') return Promise.resolve(true);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  if (!cfDialog) {
+    cfDialog = document.createElement('dialog');
+    cfDialog.className = 'cf-dialog';
+    document.body.appendChild(cfDialog);
+    cfDialog.addEventListener('click', e => {
+      if (e.target === cfDialog) finish(false);
+      else if (e.target.closest('[data-cf="cancel"]')) finish(false);
+      else if (e.target.closest('[data-cf="ok"]')) finish(true);
+    });
+    cfDialog.addEventListener('cancel', e => {
+      e.preventDefault();
+      finish(false);
+    });
+  }
+  function finish(val) {
+    if (cfDialog.open) cfDialog.close();
+    const fn = cfResolve;
+    cfResolve = null;
+    fn?.(val);
+  }
+  if (cfResolve) finish(false);
+
+  const ico = danger
+    ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>'
+    : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+
+  cfDialog.setAttribute('aria-label', title);
+  cfDialog.innerHTML = `<div class="cf-card">
+    <div class="cf-head">
+      <span class="cf-ico${danger ? ' is-danger' : ''}" aria-hidden="true">${ico}</span>
+      <div class="cf-copy">
+        <h2 class="cf-title">${esc(title)}</h2>
+        ${message ? `<p class="cf-desc">${esc(message)}</p>` : ''}
+      </div>
+    </div>
+    <div class="cf-actions">
+      <button type="button" class="cf-btn" data-cf="cancel">${esc(cancelText)}</button>
+      <button type="button" class="cf-btn ${danger ? 'is-danger' : 'is-go'}" data-cf="ok">${esc(confirmText)}</button>
+    </div>
+  </div>`;
+
+  return new Promise(resolve => {
+    cfResolve = resolve;
+    cfDialog.showModal();
+    cfDialog.querySelector(danger ? '[data-cf="cancel"]' : '[data-cf="ok"]')?.focus();
+  });
+}
