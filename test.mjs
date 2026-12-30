@@ -5,6 +5,7 @@ import { LESSONS } from './mon/system-design-bai.js';
 import { CHALLENGES, STAGES } from './mon/system-design-de.js';
 import { SUBJECTS, TOTAL, itemsOf } from './mon/index.js';
 import { LAB_KINDS, matchAnswer } from './lab.js';
+import { createRepo, run as runGit, snapshot } from './git-sim.js';
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) <= Math.max(1, b * 0.02), `${msg ?? ''} ${a} khác ${b}`);
 const pass = (id, g) => grade(g, CHALLENGES[id]).passed;
@@ -99,7 +100,13 @@ assert.deepEqual(STAGES.map(s => s.challenge).sort(), Object.keys(CHALLENGES).so
 /* Mọi môn: chạy thật từng đoạn code mẫu, lời giải và code cho sẵn bằng chính bộ chấm của trang */
 const jobs = [];
 const run = (where, request, expect) => jobs.push({ where, request, expect });
-let tasks = 0, drills = 0, sqlLabs = 0;
+let tasks = 0, drills = 0, sqlLabs = 0, gitLabs = 0;
+const checkGit = (where, c) => {
+  const play = steps => { const r = createRepo(); [...c.setup, ...steps].forEach(x => runGit(r, x)); return c.goals.every(g => g.ok(snapshot(r))); };
+  assert.ok(!play([]), `${where}: chưa làm gì đã đạt`);
+  for (const x of [c.answer, ...(c.other ?? [])]) assert.ok(play(x), `${where}: cách đúng phải đạt`);
+  for (const x of c.wrong) assert.ok(!play(x), `${where}: cách sai mà đạt`);
+};
 for (const s of SUBJECTS) {
   assert.equal(new Set(s.lessons.map(l => l.id)).size, s.lessons.length, `${s.title}: trùng mã bài`);
   for (const l of s.lessons) {
@@ -108,6 +115,7 @@ for (const s of SUBJECTS) {
     if (l.lab) {
       assert.ok(LAB_KINDS.has(l.lab.kind) && l.lab.title, `${where}: lab không hợp lệ`);
       for (const [i, c] of (l.lab.challenges ?? []).entries()) {
+        if (l.lab.kind === 'git') { gitLabs++; checkGit(`${where}: đề Git ${i + 1}`, c); continue; }
         sqlLabs++;
         assert.ok(c.title && c.ask && c.hint && c.answer && c.start, `${where}: lab đề ${i + 1} thiếu trường`);
         const req = code => ({ kind: 'sqlcheck', schema: (s.schema ?? '') + (c.schema ?? ''), code, answer: c.answer, probe: c.probe });
@@ -141,4 +149,4 @@ assert.equal(py.status, 0, py.stderr);
 const bad = JSON.parse(py.stdout).flatMap((r, i) => (jobs[i].expect(r) ? [] : [`${jobs[i].where}\n  ${JSON.stringify(r)}`]));
 assert.deepEqual(bad, [], bad.join('\n'));
 
-console.log(`Đạt: ${SUBJECTS.length} môn, ${TOTAL} bài, ${tasks} bài tập code, ${sqlLabs} đề lab SQL, ${drills} bài thực hành chuyên ngành, ${STAGES.length} đề tổng hợp + ${sdBuilds} bài dựng & bắn tải System Design, ${jobs.length} lần chạy thử.`);
+console.log(`Đạt: ${SUBJECTS.length} môn, ${TOTAL} bài, ${tasks} bài tập code, ${sqlLabs} đề lab SQL, ${gitLabs} đề lab Git, ${drills} bài thực hành chuyên ngành, ${STAGES.length} đề tổng hợp + ${sdBuilds} bài dựng & bắn tải System Design, ${jobs.length} lần chạy thử.`);

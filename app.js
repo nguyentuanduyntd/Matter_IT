@@ -306,7 +306,7 @@ function home() {
   const bento = me.view === 'bento';
   const ctaLabel = !next ? t('heroCtaDone') : me.last ? t('heroCtaResume', { title: nameOf(next) }) : t('heroCtaStart');
   const sumBy = ids => SUBJECTS.filter(s => ids.includes(s.id)).reduce((a, s) => a + s.lessons.length, 0);
-  const c1 = sumBy(['co-so', 'ky-thuat', 'huong-doi-tuong', 'giai-thuat']);
+  const c1 = sumBy(['co-so', 'ky-thuat', 'git', 'huong-doi-tuong', 'giai-thuat']);
   const c2 = sumBy(['database', 'mang', 'he-dieu-hanh']);
   const c3 = sumBy(['design-patterns', 'system-design']) - TOTAL_DESIGNS;
 
@@ -644,7 +644,7 @@ function home() {
 function practiceSummary(l) {
   if (l.design) return t('trackCapstoneTag');
   const parts = [];
-  if (l.lab?.challenges?.length) parts.push(t('trackSqlLabs', { n: l.lab.challenges.length }));
+  if (l.lab?.challenges?.length) parts.push(t(l.lab.kind === 'git' ? 'trackGitLabs' : 'trackSqlLabs', { n: l.lab.challenges.length }));
   else if (l.lab) parts.push(t('trackOneLab'));
   if (l.builds?.length) parts.push(t('trackSdBuilds', { n: l.builds.length }));
   if (l.tasks?.length) parts.push(t('trackTasks', { n: l.tasks.length }));

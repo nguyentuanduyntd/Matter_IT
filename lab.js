@@ -1,6 +1,7 @@
 // Phòng thực hành & bài tập chấm tự động cho các môn hệ thống (Mạng máy tính, Hệ điều hành, Giải thuật).
 // Thuần HTML/CSS/JS, không phụ thuộc ngôn ngữ lập trình, chạy và chấm trực tiếp trên trình duyệt.
 import { t, tLab } from './i18n.js';
+import { mountGit } from './git-lab.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const norm = s => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -13,6 +14,7 @@ export const LAB_KINDS = new Set([
   'dsa-graph', 'dsa-bst', 'dsa-list',
   'db-sql', 'db-join', 'db-isolation', 'db-index',
   'dp-solid', 'dp-creational', 'dp-structural', 'dp-behavioral',
+  'git',
 ]);
 
 /* ---------- Hỗ trợ tính toán mạng / OS dùng chung ---------- */
@@ -3740,6 +3742,8 @@ const LAB_MOUNTS = {
     };
     render();
   },
+
+  git: mountGit,
 };
 
 /* ---------- Bộ vẽ SVG Sơ đồ Node/Cạnh dùng chung (Lab tương tác & Bài tập Drills) ---------- */

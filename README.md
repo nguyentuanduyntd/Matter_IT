@@ -6,7 +6,9 @@ Chạy thử (phải qua server, mở thẳng tệp sẽ không chạy):
 
     python -m http.server 4310
 
-Kiểm tra sau khi sửa bài (cần Node và Python 3): `npm test`. Lệnh này chạy thật mọi code mẫu và lời giải bằng Python, SQL, JavaScript, và báo nếu code cho sẵn đã đạt mà chưa cần làm gì.
+Kiểm tra sau khi sửa bài (cần Node và Python 3): `npm test`. Lệnh này chạy thật mọi code mẫu và lời giải bằng Python, SQL, JavaScript, các đề Git bằng `git-sim.js`, và báo nếu code cho sẵn đã đạt mà chưa cần làm gì.
+
+Kiểm tra bộ mô phỏng Git đối chiếu từng bước với Git thật trên máy (cần cài Git): `npm run test:git` (chạy nhanh riêng một bài: `node test-git.mjs ba-noi`, xem Git thật in ra gì: `node test-git.mjs xem hoan-tac/3`).
 
 Bản C++, C#, Java phải gửi tới godbolt.org nên không nằm trong `npm test`. Chạy khi sửa bài, từng ngôn ngữ một, chỉ những bài vừa sửa:
 
@@ -24,6 +26,7 @@ Gửi dồn dập (khoảng 20 lượt cùng lúc) sẽ bị chặn vài phút.
 | `langs.js` | Đổi bài Python sang ngôn ngữ khác, dựng chương trình chấm, giải thích lỗi |
 | `mon/ngon-ngu/*.txt` | Phần viết riêng cho JavaScript, C++, C#, Java |
 | `design.js`, `board.js`, `sim.js` | Bảng vẽ kiến trúc và mô phỏng tải của môn System design |
+| `git-sim.js`, `git-lab.js`, `mon/git-de.js` | Bộ mô phỏng Git chạy trên trình duyệt, giao diện terminal/đồ thị/bảng ba nơi và 38 đề thực hành + 12 câu luyện đọc của môn Git (`npm run test:git`) |
 | `supabase.js`, `supabase/*.sql` | Đăng nhập, đồng bộ, bảng xếp hạng; bảng và quyền trong PostgreSQL (`schema.sql` rồi `bang-xep-hang.sql`). `test-dong-bo.mjs` thử đồng bộ bằng Supabase giả lập |
 
 Chấm bài diễn ra hết trên máy người học, nên lời giải nằm trong mã nguồn trang. Hợp để tự học, không hợp để thi.

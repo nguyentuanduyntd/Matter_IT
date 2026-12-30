@@ -1,5 +1,6 @@
 import coSo from './co-so.js';
 import kyThuat from './ky-thuat.js';
+import git from './git.js';
 import huongDoiTuong from './huong-doi-tuong.js';
 import giaiThuat from './giai-thuat.js';
 import database from './database.js';
@@ -18,7 +19,7 @@ const systemDesign = {
 systemDesign.lessons = systemDesign.groups.flatMap(g => g.lessons);
 
 // Thứ tự này là thứ tự nên học. km: số bài đã đi qua trước khi tới môn.
-export const SUBJECTS = [coSo, kyThuat, huongDoiTuong, giaiThuat, database, mang, heDieuHanh, designPatterns, systemDesign];
+export const SUBJECTS = [coSo, kyThuat, git, huongDoiTuong, giaiThuat, database, mang, heDieuHanh, designPatterns, systemDesign];
 let km = 0;
 for (const s of SUBJECTS) { s.km = km; km += s.lessons.length; }
 export const TOTAL = km;
