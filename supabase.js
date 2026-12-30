@@ -17,6 +17,7 @@ let client = null;
 let loadPromise = null;
 let sessionUser = null;
 let profileCache = null;
+let adminRole = '';
 let hooks = null;
 
 const timers = { code: new Map(), graph: new Map(), profile: 0 };
@@ -361,6 +362,8 @@ function emit(patch) {
     ready: !!client,
     user: sessionUser,
     profile: profileCache,
+    adminRole,
+    isAdmin: adminRole === 'admin' || adminRole === 'superadmin',
     ...patch,
   });
 }
@@ -449,12 +452,19 @@ export async function syncAll() {
   if (local.owner && local.owner !== uid) hooks.reset();
   try {
     const [profRes, progRes, subRes, graphRes] = await Promise.all([
-      client.from('profiles').select('user_id, display_name, preferred_lang, theme, view_mode, last_lesson, show_on_leaderboard').eq('user_id', uid).maybeSingle(),
+      client.from('profiles').select('user_id, display_name, preferred_lang, theme, view_mode, last_lesson, show_on_leaderboard, status').eq('user_id', uid).maybeSingle(),
       client.from('user_progress').select('item_key').eq('user_id', uid),
       client.from('user_submissions').select('slot_key, code').eq('user_id', uid),
       client.from('user_graphs').select('lesson_key, graph').eq('user_id', uid),
     ]);
     for (const r of [profRes, progRes, subRes, graphRes]) if (r.error) throw r.error;
+
+    // Kiểm tra quyền quản trị từ bảng admin_users (không bao giờ tin user_metadata)
+    adminRole = '';
+    try {
+      const admRes = await client.from('admin_users').select('role').eq('user_id', uid).maybeSingle();
+      if (!admRes?.error && admRes?.data?.role) adminRole = admRes.data.role;
+    } catch { adminRole = ''; }
 
     // 1. Gộp tiến độ (union: không bao giờ mất bài đã hoàn thành)
     const remoteOk = new Set((progRes.data ?? []).map(r => r.item_key));
@@ -571,6 +581,7 @@ export async function initCloud(config) {
       sessionUser = nextSession?.user ?? null;
       if (!sessionUser) {
         profileCache = null;
+        adminRole = '';
         trackCurrentPresence();
         emit({ syncing: false, error: '' });
         return;
@@ -727,6 +738,7 @@ export async function signOut(force = false) {
   for (const timer of [...timers.code.values(), ...timers.graph.values(), timers.profile]) clearTimeout(timer);
   sessionUser = null;
   profileCache = null;
+  adminRole = '';
   hooks.reset();
   trackCurrentPresence();
   emit({ syncing: false, error: '' });
@@ -766,4 +778,157 @@ export async function fetchLeaderboard(limit = 50) {
   }
 }
 
-export const getCloudState = () => ({ user: sessionUser, profile: profileCache, ready: !!client });
+export const getCloudState = () => ({ user: sessionUser, profile: profileCache, adminRole, isAdmin: adminRole === 'admin' || adminRole === 'superadmin', ready: !!client });
+
+/* ---------- Cấu hình Khóa học/Bài học công khai & API Quản trị (RBAC qua Postgres RLS/RPC) ---------- */
+export async function fetchCatalogOverrides() {
+  try {
+    const sb = await ensureClient();
+    const [cRes, lRes] = await Promise.all([
+      sb.from('course_settings').select('subject_id, title, description, need_note, published, lock_sequential, lock_lab_until_theory, sort_order, updated_at'),
+      sb.from('lesson_settings').select('lesson_key, subject_id, lesson_id, title, lead, body_html, published, free_unlock, is_custom, sort_order, updated_at').order('sort_order', { ascending: true }),
+    ]);
+    if (cRes?.error || lRes?.error) return { ok: false, courses: {}, lessons: {} };
+    const courses = Object.fromEntries((cRes?.data ?? []).map(r => [r.subject_id, r]));
+    const lessons = Object.fromEntries((lRes?.data ?? []).map(r => [r.lesson_key, r]));
+    return { ok: true, courses, lessons };
+  } catch {
+    return { ok: false, courses: {}, lessons: {} };
+  }
+}
+
+export async function adminFetchOverview() {
+  try {
+    const sb = await ensureClient();
+    const { data, error } = await sb.rpc('admin_get_overview');
+    if (error) return { ok: false, error: translateAuthError(error), data: null };
+    return { ok: true, data: data ?? {} };
+  } catch (err) {
+    return { ok: false, error: translateAuthError(err), data: null };
+  }
+}
+
+export async function adminListUsers() {
+  try {
+    const sb = await ensureClient();
+    const { data, error } = await sb.rpc('admin_list_users');
+    if (error) return { ok: false, error: translateAuthError(error), rows: [] };
+    return { ok: true, rows: data ?? [] };
+  } catch (err) {
+    return { ok: false, error: translateAuthError(err), rows: [] };
+  }
+}
+
+export async function adminUpdateUser({ userId, displayName, showOnLeaderboard, status, role }) {
+  try {
+    const sb = await ensureClient();
+    const { data, error } = await sb.rpc('admin_update_user', {
+      p_user_id: userId,
+      p_display_name: displayName,
+      p_show_on_leaderboard: !!showOnLeaderboard,
+      p_status: status,
+      p_role: role,
+    });
+    if (error) return { ok: false, error: translateAuthError(error) };
+    return { ok: true, data };
+  } catch (err) {
+    return { ok: false, error: translateAuthError(err) };
+  }
+}
+
+export async function adminResetUserProgress(userId) {
+  try {
+    const sb = await ensureClient();
+    const { data, error } = await sb.rpc('admin_reset_user_progress', { p_user_id: userId });
+    if (error) return { ok: false, error: translateAuthError(error) };
+    return { ok: true, data };
+  } catch (err) {
+    return { ok: false, error: translateAuthError(err) };
+  }
+}
+
+export async function adminGrantProgress(userId, itemKeys) {
+  try {
+    const sb = await ensureClient();
+    const { data, error } = await sb.rpc('admin_grant_progress', {
+      p_user_id: userId,
+      p_item_keys: itemKeys,
+    });
+    if (error) return { ok: false, error: translateAuthError(error) };
+    return { ok: true, data };
+  } catch (err) {
+    return { ok: false, error: translateAuthError(err) };
+  }
+}
+
+export async function adminSaveCourseSetting(row) {
+  try {
+    const sb = await ensureClient();
+    const payload = {
+      subject_id: String(row.subject_id || '').trim(),
+      title: String(row.title || '').trim().slice(0, 120),
+      description: String(row.description ?? '').trim().slice(0, 500),
+      need_note: String(row.need_note ?? '').trim().slice(0, 240),
+      published: !!row.published,
+      lock_sequential: !!row.lock_sequential,
+      lock_lab_until_theory: !!row.lock_lab_until_theory,
+      sort_order: Math.max(0, Math.min(999, Number(row.sort_order) || 0)),
+      updated_at: new Date().toISOString(),
+      updated_by: sessionUser?.id ?? null,
+    };
+    const { data, error } = await sb.from('course_settings').upsert(payload, { onConflict: 'subject_id' }).select().single();
+    if (error) return { ok: false, error: translateAuthError(error) };
+    return { ok: true, row: data };
+  } catch (err) {
+    return { ok: false, error: translateAuthError(err) };
+  }
+}
+
+export async function adminResetCourseSetting(subjectId) {
+  try {
+    const sb = await ensureClient();
+    const { error } = await sb.from('course_settings').delete().eq('subject_id', subjectId);
+    if (error) return { ok: false, error: translateAuthError(error) };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: translateAuthError(err) };
+  }
+}
+
+export async function adminSaveLessonSetting(row) {
+  try {
+    const sb = await ensureClient();
+    const sid = String(row.subject_id || '').trim();
+    const lid = String(row.lesson_id || '').trim();
+    const payload = {
+      lesson_key: `${sid}/${lid}`,
+      subject_id: sid,
+      lesson_id: lid,
+      title: String(row.title || '').trim().slice(0, 160),
+      lead: String(row.lead ?? '').trim().slice(0, 500),
+      body_html: String(row.body_html ?? '').slice(0, 32768),
+      published: row.published !== false,
+      free_unlock: !!row.free_unlock,
+      is_custom: !!row.is_custom,
+      sort_order: Math.max(0, Math.min(9999, Number(row.sort_order) || 100)),
+      updated_at: new Date().toISOString(),
+      updated_by: sessionUser?.id ?? null,
+    };
+    const { data, error } = await sb.from('lesson_settings').upsert(payload, { onConflict: 'lesson_key' }).select().single();
+    if (error) return { ok: false, error: translateAuthError(error) };
+    return { ok: true, row: data };
+  } catch (err) {
+    return { ok: false, error: translateAuthError(err) };
+  }
+}
+
+export async function adminDeleteLessonSetting(lessonKey) {
+  try {
+    const sb = await ensureClient();
+    const { error } = await sb.from('lesson_settings').delete().eq('lesson_key', lessonKey);
+    if (error) return { ok: false, error: translateAuthError(error) };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: translateAuthError(err) };
+  }
+}

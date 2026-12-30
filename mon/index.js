@@ -5,6 +5,7 @@ import giaiThuat from './giai-thuat.js';
 import database from './database.js';
 import mang from './mang.js';
 import heDieuHanh from './he-dieu-hanh.js';
+import designPatterns from './design-patterns.js';
 import { LESSONS } from './system-design-bai.js';
 import { CHALLENGES, STAGES } from './system-design-de.js';
 
@@ -17,7 +18,7 @@ const systemDesign = {
 systemDesign.lessons = systemDesign.groups.flatMap(g => g.lessons);
 
 // Thứ tự này là thứ tự nên học. km: số bài đã đi qua trước khi tới môn.
-export const SUBJECTS = [coSo, kyThuat, huongDoiTuong, giaiThuat, database, mang, heDieuHanh, systemDesign];
+export const SUBJECTS = [coSo, kyThuat, huongDoiTuong, giaiThuat, database, mang, heDieuHanh, designPatterns, systemDesign];
 let km = 0;
 for (const s of SUBJECTS) { s.km = km; km += s.lessons.length; }
 export const TOTAL = km;
@@ -25,4 +26,4 @@ export const TOTAL = km;
 // Những phần phải làm đúng thì bài mới tính là xong.
 export const itemsOf = l => (l.design
   ? ['de']
-  : [...(l.tasks ?? []).map((_, i) => `t${i}`), ...(l.drills ?? []).map((_, i) => `d${i}`), ...(l.builds ?? []).map((_, i) => `b${i}`)]);
+  : [...(l.tasks ?? []).map((_, i) => `t${i}`), ...(l.drills ?? []).map((_, i) => `d${i}`), ...(l.builds ?? []).map((_, i) => `b${i}`), ...(l.lab?.challenges ?? []).map((_, i) => `l${i}`)]);

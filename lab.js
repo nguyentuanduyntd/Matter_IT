@@ -8,9 +8,11 @@ const norm = s => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 export const LAB_KINDS = new Set([
   'net-latency', 'net-switch', 'net-cidr', 'net-lpm', 'net-tcp', 'net-cwnd',
   'net-dns', 'net-http', 'net-h2h3', 'net-dh', 'net-fw-cors', 'net-waterfall',
-  'os-sched', 'os-race', 'os-paging',
+  'os-syscall', 'os-proc', 'os-sched', 'os-race', 'os-prodcons', 'os-banker',
+  'os-alloc', 'os-tlb', 'os-paging', 'os-disk', 'os-inode', 'os-io',
   'dsa-graph', 'dsa-bst', 'dsa-list',
-  'db-join', 'db-isolation', 'db-index',
+  'db-sql', 'db-join', 'db-isolation', 'db-index',
+  'dp-solid', 'dp-creational', 'dp-structural', 'dp-behavioral',
 ]);
 
 /* ---------- Hỗ trợ tính toán mạng / OS dùng chung ---------- */
@@ -78,12 +80,12 @@ export function labHtml(lab) {
   </section>`;
 }
 
-export function wireLab(root, lab) {
+export function wireLab(root, lab, ctx = {}) {
   if (!root || !lab) return;
   const body = root.querySelector('[data-lab-body]');
   if (!body) return;
   const mount = LAB_MOUNTS[lab.kind];
-  if (mount) mount(body, lab);
+  if (mount) mount(body, lab, ctx);
 }
 
 const LAB_MOUNTS = {
@@ -589,104 +591,1197 @@ const LAB_MOUNTS = {
     render();
   },
 
-  'os-sched'(el) {
-    const jobs = [['A', 6], ['B', 3], ['C', 2]];
-    let algo = 'rr', q = 2;
-    el.innerHTML = `
-      <div class="lab-row">
-        <div class="lab-presets" style="margin:0">
-          <button type="button" class="lab-chip" data-a="fcfs">Tới trước làm trước (FCFS)</button>
-          <button type="button" class="lab-chip" data-a="sjf">Ngắn trước (SJF)</button>
-          <button type="button" class="lab-chip" data-a="rr">Xoay vòng (Round-Robin)</button>
-        </div>
-        <label class="lab-inline" data-qbox>Quantum q=<input type="range" data-q min="1" max="5" value="2"><b data-qv>2</b></label>
-      </div>
-      <div data-out></div>`;
+  'os-syscall'(el) {
+    const CALLS = {
+      read: {
+        name: 'read(fd=3, buf, 4096)',
+        cost: '~350 ns (chưa tính I/O đĩa)',
+        steps: [
+          ['User (Ring 3)', 'user', 'App gọi wrapper libc read(3, buf, 4096). Thư viện nạp mã số syscall rax = 0, rdi = 3, rsi = buf, rdx = 4096.'],
+          ['Trap Instruction', 'kern', 'CPU chạy lệnh máy syscall: lưu thanh ghi RIP/RFLAGS, chuyển sang Kernel Stack và nâng đặc quyền CPL 3 → 0.'],
+          ['Trap Table → Kernel', 'kern', 'CPU nhảy vào entry_SYSCALL_64 trong Trap Table, tra bảng sys_call_table[0] → gọi sys_read() trong nhân Linux.'],
+          ['VFS & Page Cache', 'kern', 'Nhân kiểm tra bảng File Descriptor của tiến trình, xác thực quyền đọc; nếu dữ liệu nằm trong Page Cache thì copy_to_user(), nếu thiếu thì phát lệnh DMA xuống NVMe và đưa tiến trình sang Blocked.'],
+          ['sysret → User (Ring 3)', 'user', 'Nhân đặt số byte đọc được (4096) vào rax, chạy lệnh sysret hạ đặc quyền CPL 0 → 3 và trả quyền điều khiển về dòng lệnh kế tiếp của App.'],
+        ],
+      },
+      fork: {
+        name: 'fork() — Tạo tiến trình con',
+        cost: '~25–80 µs (nhờ Copy-on-Write)',
+        steps: [
+          ['User (Ring 3)', 'user', 'Shell (bash) gọi fork() để chuẩn bị chạy lệnh ls. libc nạp rax = 57 (SYS_fork / clone).'],
+          ['Trap Instruction', 'kern', 'CPU thực thi syscall, lưu ngữ cảnh tiến trình cha vào Trap Frame trên Kernel Stack, chuyển lên Ring 0.'],
+          ['Kernel Alloc PCB', 'kern', 'Nhân cấp phát task_struct (PCB) mới và PID mới (ví dụ PID 4120), sao chép bảng File Descriptor của cha.'],
+          ['Copy-on-Write (CoW)', 'kern', 'Thay vì copy toàn bộ RAM của cha, nhân chỉ nhân bản Bảng trang (Page Table) và đánh dấu mọi trang là Read-Only. Khi cha hoặc con ghi, Page Fault mới copy đúng trang 4 KB đó.'],
+          ['sysret (Trả 2 giá trị)', 'user', 'Nhân xếp cả cha và con vào Ready Queue: sysret trả PID con (4120) cho tiến trình cha, và trả 0 cho tiến trình con!'],
+        ],
+      },
+      timer: {
+        name: 'Timer Interrupt (Ngắt định thời)',
+        cost: '~2–5 µs (Context Switch)',
+        steps: [
+          ['User (Ring 3)', 'user', 'Tiến trình A đang chạy vòng lặp while(1) vô tận — không hề tự gọi syscall nào.'],
+          ['Hardware IRQ', 'kern', 'Chip APIC Timer hết chu kỳ (ví dụ mỗi 4 ms) phát tín hiệu điện (Interrupt) ép CPU dừng ngang lệnh hiện tại của A.'],
+          ['Trap Handler (Ring 0)', 'kern', 'CPU tự động nâng lên Ring 0, lưu toàn bộ thanh ghi của A vào PCB[A] trên Kernel Stack và nhảy vào hàm xử lý ngắt định thời.'],
+          ['Scheduler Switch', 'kern', 'Bộ lập lịch thấy A hết lát thời gian → chọn tiến trình B từ Ready Queue, nạp thanh ghi và con trỏ bảng trang CR3 của B (làm rỗng TLB nếu không dùng PCID).'],
+          ['iret → User (Tiến trình B)', 'user', 'CPU chạy iret, hạ về Ring 3 và tiếp tục thực thi đúng dòng lệnh đang dở của tiến trình B. A không thể độc chiếm CPU!'],
+        ],
+      },
+    };
+    const LAT = [
+      ['Gọi hàm thường (User function call)', 2, '2 ns'],
+      ['System call tối giản (getpid / read cache)', 300, '300 ns (150×)'],
+      ['Chuyển ngữ cảnh (Context Switch + TLB miss)', 3000, '3.000 ns (1.500×)'],
+      ['Đọc 4 KB từ ổ NVMe SSD thật', 40000, '40.000 ns (20.000×)'],
+    ];
+    let cur = 'read', step = 0;
     const render = () => {
-      el.querySelectorAll('[data-a]').forEach(b => b.classList.toggle('is-on', b.dataset.a === algo));
-      el.querySelector('[data-qbox]').style.display = algo === 'rr' ? '' : 'none';
-      el.querySelector('[data-qv]').textContent = q;
-      const slices = [], done = {};
-      let t = 0;
+      const c = CALLS[cur];
+      const st = c.steps[step];
+      const isKern = st[1] === 'kern';
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-presets" style="margin:0">${Object.entries(CALLS).map(([k, v]) => `<button type="button" class="lab-chip${k === cur ? ' is-on' : ''}" data-sc="${k}">${esc(v.name)}</button>`).join('')}</div>
+          <div class="dsa-play">
+            <button type="button" class="lab-chip" data-act="prev" ${step === 0 ? 'disabled' : ''}>← Lùi</button>
+            <button type="button" class="btn" data-act="next">${step < c.steps.length - 1 ? 'Bước tiếp ▶' : 'Chạy lại ↺'}</button>
+          </div>
+        </div>
+        <div class="os-ring-bar">
+          <div class="os-ring-pill${!isKern ? ' is-user' : ''}"><span>RING 3 · USER MODE (Không quyền phần cứng)</span><span>${!isKern ? '● ĐANG CHẠY' : 'Chờ'}</span></div>
+          <div class="os-ring-pill${isKern ? ' is-kern' : ''}"><span>RING 0 · KERNEL MODE (Toàn quyền CPU/RAM/I/O)</span><span>${isKern ? '● ĐANG CHẠY' : 'Ngủ'}</span></div>
+        </div>
+        <div class="lab-list">
+          ${c.steps.map(([title, mode, desc], i) => `<div class="lab-kv os-step-row${i === step ? ' is-now' : ''}" style="${i > step ? 'opacity:.52' : ''}">
+            <span><span class="lab-badge ${mode === 'kern' ? 'is-warn' : 'is-ok'}">B${i + 1} · ${esc(title)}</span> ${esc(desc)}</span>
+          </div>`).join('')}
+        </div>
+        <div class="lab-panel" style="margin-top:.85rem">
+          <h3>So sánh chi phí độ trễ thực tế (thang log — OSTEP / Linux x86_64) · Chi phí lệnh đang chọn: ${esc(c.cost)}</h3>
+          ${LAT.map(([lbl, ns, txt]) => {
+            const pct = Math.max(4, Math.round((Math.log10(ns) / Math.log10(40000)) * 100));
+            return `<div class="wf-row"><span class="wf-name">${esc(lbl)}</span><span class="wf-track"><i class="${ns >= 3000 ? 'is-err' : ns >= 300 ? 'is-warn' : 'is-ok'}" style="width:${pct}%"></i></span><span class="wf-ms">${esc(txt)}</span></div>`;
+          }).join('')}
+        </div>`;
+      el.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { cur = b.dataset.sc; step = 0; render(); });
+      el.querySelector('[data-act="prev"]')?.addEventListener('click', () => { if (step > 0) { step--; render(); } });
+      el.querySelector('[data-act="next"]')?.addEventListener('click', () => { step = step < c.steps.length - 1 ? step + 1 : 0; render(); });
+    };
+    render();
+  },
+
+  'os-proc'(el) {
+    let tab = 'life';
+    let nextPid = 104, switches = 0;
+    const initProcs = () => [
+      { pid: 101, name: 'nginx', state: 'running', pc: '0x4012a0', fds: '0,1,2,8(sock)', io: 0 },
+      { pid: 102, name: 'api-worker', state: 'ready', pc: '0x408f10', fds: '0,1,2,5(db)', io: 0 },
+      { pid: 103, name: 'backup-tar', state: 'blocked', pc: '0x4005c4', fds: '0,1,2,6(disk)', io: 1 },
+    ];
+    let procs = initProcs();
+    let msg = 'P101 (nginx) đang chiếm nhân CPU. Thử bấm các nút chuyển trạng thái để quan sát hàng đợi PCB thay đổi.';
+
+    const dispatch = () => {
+      const r = procs.find(p => p.state === 'running');
+      if (r) { msg = `CPU đang bận chạy PID ${r.pid} (${r.name}). Hãy Hết lát CPU hoặc Chặn I/O trước.`; return; }
+      const nxt = procs.find(p => p.state === 'ready');
+      if (!nxt) { msg = 'Hàng đợi Ready đang trống — CPU ở trạng thái Idle (chờ ngắt I/O hoàn tất).'; return; }
+      nxt.state = 'running';
+      switches++;
+      msg = `Điều phối (Dispatch): Nạp PCB của PID ${nxt.pid} (${nxt.name}) lên CPU → Running (tổng ${switches} lần context switch).`;
+    };
+
+    const render = () => {
+      if (tab === 'cmp') {
+        el.innerHTML = `
+          <div class="dsa-top">
+            <div class="dsa-mode-tabs">
+              <button type="button" class="lab-chip" data-pt="life">Vòng đời Tiến trình (5 trạng thái)</button>
+              <button type="button" class="lab-chip is-on" data-pt="cmp">Process vs Thread (Bố cục RAM)</button>
+            </div>
+          </div>
+          <div class="lab-split">
+            <div class="lab-panel">
+              <h3>2 Tiến trình riêng (Multi-Process — ví dụ 2 tab Chrome)</h3>
+              <div class="lab-list">
+                <div class="lab-kv"><span><b>PID 201 (Tab A)</b> — Code · Data · Heap riêng · Stack riêng · Bảng trang riêng</span><span class="lab-badge is-ok">Cô lập 100%</span></div>
+                <div class="lab-kv"><span><b>PID 202 (Tab B)</b> — Code · Data · Heap riêng · Stack riêng · Bảng trang riêng</span><span class="lab-badge is-ok">Crash không lan</span></div>
+                <div class="lab-kv"><span><b>Trao đổi dữ liệu</b> — Phải qua nhân OS (Pipe, Socket, Shared Memory)</span><span class="lab-badge is-warn">Chậm hơn</span></div>
+                <div class="lab-kv"><span><b>Chuyển ngữ cảnh</b> — Đổi CR3 Page Table + tốn RAM nhân bản</span><span class="lab-badge is-err">Nặng</span></div>
+              </div>
+            </div>
+            <div class="lab-panel">
+              <h3>2 Luồng trong 1 Tiến trình (Multi-Thread — ví dụ Web Server)</h3>
+              <div class="lab-list">
+                <div class="lab-kv"><span><b>Dùng chung (Shared)</b> — Code, Biến toàn cục (Data), <b>Heap</b>, File Descriptors</span><span class="lab-badge is-warn">Cần Mutex!</span></div>
+                <div class="lab-kv"><span><b>Riêng từng luồng (TCB)</b> — Thanh ghi CPU, Program Counter (PC), <b>Stack riêng</b></span><span class="lab-badge is-ok">Nhẹ (~1–8 MB)</span></div>
+                <div class="lab-kv"><span><b>Trao đổi dữ liệu</b> — Đọc/ghi trực tiếp con trỏ trên Heap</span><span class="lab-badge is-ok">Cực nhanh</span></div>
+                <div class="lab-kv"><span><b>Rủi ro lỗi</b> — 1 luồng Segfault kéo sập cả tiến trình</span><span class="lab-badge is-err">Không cô lập</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="dsa-note"><b>Khi nào chọn gì?</b> Dùng <b>Process</b> khi cần cô lập bảo mật/lỗi (tab trình duyệt, container, sandbox); dùng <b>Thread</b> hoặc <b>async Event Loop</b> khi cần chia sẻ bộ nhớ tốc độ cao trong cùng một dịch vụ.</div>`;
+        el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { tab = b.dataset.pt; render(); });
+        return;
+      }
+
+      const by = st => procs.filter(p => p.state === st);
+      const running = by('running')[0];
+      const pill = p => `<div class="dsa-slot${p.state === 'running' ? ' is-head' : p.state === 'done' ? ' is-done' : ''}">PID ${p.pid} <small>${esc(p.name)}</small></div>`;
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-mode-tabs">
+            <button type="button" class="lab-chip is-on" data-pt="life">Vòng đời Tiến trình (5 trạng thái)</button>
+            <button type="button" class="lab-chip" data-pt="cmp">Process vs Thread (Bố cục RAM)</button>
+          </div>
+          <div class="dsa-play">
+            <button type="button" class="lab-chip" data-pa="fork">+ Tạo tiến trình (fork)</button>
+            <button type="button" class="lab-chip" data-pa="reset">Đặt lại</button>
+          </div>
+        </div>
+        <div class="lab-row" style="margin-top:.75rem">
+          <button type="button" class="btn" data-pa="dispatch">Điều phối (Ready → Running)</button>
+          <button type="button" class="lab-chip" data-pa="preempt">Hết lát CPU (Running → Ready)</button>
+          <button type="button" class="lab-chip" data-pa="io">Gọi đọc đĩa/mạng (Running → Blocked)</button>
+          <button type="button" class="lab-chip" data-pa="wake">Ngắt I/O xong (Blocked → Ready)</button>
+          <button type="button" class="lab-chip" data-pa="exit">exit() (Running → Terminated)</button>
+        </div>
+        <div class="os-lanes">
+          <div class="os-lane"><h4>Ready Queue (${by('ready').length})</h4><div class="dsa-slots">${by('ready').map(pill).join('') || '<span class="small">Trống</span>'}</div></div>
+          <div class="os-lane is-run"><h4>CPU Running (${by('running').length}/1)</h4><div class="dsa-slots">${by('running').map(pill).join('') || '<span class="small">CPU Idle</span>'}</div></div>
+          <div class="os-lane is-blk"><h4>Blocked / I/O Wait (${by('blocked').length})</h4><div class="dsa-slots">${by('blocked').map(pill).join('') || '<span class="small">Trống</span>'}</div></div>
+          <div class="os-lane"><h4>Terminated (${by('done').length})</h4><div class="dsa-slots">${by('done').map(pill).join('') || '<span class="small">Chưa có</span>'}</div></div>
+        </div>
+        <div class="dsa-note">${esc(msg)}</div>
+        <div class="lab-stats">
+          <div class="lab-stat"><span>PCB đang chạy</span><b>${running ? `PID ${running.pid} (${running.name})` : 'CPU rảnh (Idle)'}</b></div>
+          <div class="lab-stat"><span>Program Counter (PC)</span><b>${running ? running.pc : '--'}</b></div>
+          <div class="lab-stat"><span>File Descriptors</span><b>${running ? running.fds : '--'}</b></div>
+          <div class="lab-stat"><span>Số lần Context Switch</span><b>${switches} lần</b></div>
+        </div>`;
+
+      el.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { tab = b.dataset.pt; render(); });
+      el.querySelectorAll('[data-pa]').forEach(b => b.onclick = () => {
+        const a = b.dataset.pa;
+        const r = procs.find(p => p.state === 'running');
+        if (a === 'fork') {
+          if (procs.length >= 8) { msg = 'Đã đủ 8 tiến trình trong phòng lab. Hãy bấm Đặt lại nếu muốn tạo thêm.'; }
+          else {
+            const names = ['node-app', 'postgres', 'redis-cli', 'ffmpeg', 'python3'];
+            const p = { pid: nextPid++, name: names[nextPid % names.length], state: 'ready', pc: `0x40${(nextPid * 7).toString(16)}0`, fds: '0,1,2', io: 0 };
+            procs.push(p);
+            msg = `fork() tạo tiến trình mới PID ${p.pid} (${p.name}): New → Ready Queue.`;
+          }
+        } else if (a === 'dispatch') {
+          dispatch();
+        } else if (a === 'preempt') {
+          if (!r) msg = 'Không có tiến trình nào đang Running để thu hồi CPU.';
+          else {
+            r.state = 'ready';
+            procs = [...procs.filter(x => x !== r), r];
+            msg = `Timer Interrupt thu hồi CPU của PID ${r.pid} (${r.name}) → đưa về cuối Ready Queue.`;
+            dispatch();
+          }
+        } else if (a === 'io') {
+          if (!r) msg = 'Không có tiến trình nào đang Running để phát yêu cầu I/O.';
+          else {
+            r.state = 'blocked'; r.io++;
+            msg = `PID ${r.pid} (${r.name}) gọi read() chờ đĩa → chuyển sang Blocked và nhường CPU ngay!`;
+            dispatch();
+          }
+        } else if (a === 'wake') {
+          const blk = procs.find(p => p.state === 'blocked');
+          if (!blk) msg = 'Không có tiến trình nào đang chờ I/O trong Blocked Queue.';
+          else {
+            blk.state = 'ready';
+            msg = `Thiết bị phát ngắt hoàn tất I/O → đánh thức PID ${blk.pid} (${blk.name}) từ Blocked → Ready Queue (chưa chạy ngay cho tới khi được điều phối).`;
+          }
+        } else if (a === 'exit') {
+          if (!r) msg = 'Không có tiến trình nào đang Running để kết thúc.';
+          else {
+            r.state = 'done';
+            msg = `PID ${r.pid} (${r.name}) gọi exit(0) → Terminated (chờ tiến trình cha gọi wait() để dọn PCB, nếu không sẽ thành Zombie).`;
+            dispatch();
+          }
+        } else if (a === 'reset') {
+          procs = initProcs(); nextPid = 104; switches = 0;
+          msg = 'Đã khôi phục hàng đợi PCB ban đầu.';
+        }
+        render();
+      });
+    };
+    render();
+  },
+
+  'os-sched'(el) {
+    const SETS = {
+      convoy: {
+        name: 'Convoy Effect (cùng t=0)',
+        jobs: [{ n: 'A', arr: 0, burst: 6 }, { n: 'B', arr: 0, burst: 3 }, { n: 'C', arr: 0, burst: 2 }],
+      },
+      stagger: {
+        name: 'Đến lệch thời điểm (STCF tỏa sáng)',
+        jobs: [{ n: 'A', arr: 0, burst: 8 }, { n: 'B', arr: 1, burst: 4 }, { n: 'C', arr: 2, burst: 2 }, { n: 'D', arr: 3, burst: 1 }],
+      },
+      mixed: {
+        name: 'Tương tác + Batch dài (MLFQ)',
+        jobs: [{ n: 'A', arr: 0, burst: 9 }, { n: 'B', arr: 1, burst: 2 }, { n: 'C', arr: 3, burst: 3 }, { n: 'D', arr: 5, burst: 2 }],
+      },
+    };
+    const ALGOS = [
+      ['fcfs', 'FCFS'],
+      ['sjf', 'SJF (Không cắt)'],
+      ['stcf', 'STCF (Cắt ngang)'],
+      ['rr', 'Round-Robin'],
+      ['mlfq', 'MLFQ (3 mức)'],
+    ];
+    let setKey = 'convoy', algo = 'rr', q = 2, boost = 10;
+
+    const runSim = () => {
+      const jobs = SETS[setKey].jobs.map(j => ({ ...j, rem: j.burst, start: null, end: null, level: 2, usedAtLvl: 0 }));
+      const slices = [];
+      let t = 0, doneCount = 0, switches = 0, lastJob = null;
+      const pushSlice = (name, dur) => {
+        if (!dur) return;
+        if (lastJob && lastJob !== name && name !== 'Idle') switches++;
+        if (name !== 'Idle') lastJob = name;
+        const prev = slices[slices.length - 1];
+        if (prev && prev[0] === name) prev[1] += dur;
+        else slices.push([name, dur]);
+      };
+
       if (algo === 'fcfs' || algo === 'sjf') {
-        const order = algo === 'sjf' ? [...jobs].sort((x, y) => x[1] - y[1]) : jobs;
-        for (const [n, d] of order) { slices.push([n, d]); t += d; done[n] = t; }
+        while (doneCount < jobs.length) {
+          const ready = jobs.filter(j => j.rem > 0 && j.arr <= t);
+          if (!ready.length) {
+            const nxt = Math.min(...jobs.filter(j => j.rem > 0).map(j => j.arr));
+            pushSlice('Idle', nxt - t); t = nxt; continue;
+          }
+          if (algo === 'sjf') ready.sort((a, b) => a.burst - b.burst || a.arr - b.arr);
+          else ready.sort((a, b) => a.arr - b.arr);
+          const j = ready[0];
+          j.start = t; pushSlice(j.n, j.rem); t += j.rem; j.rem = 0; j.end = t; doneCount++;
+        }
+      } else if (algo === 'stcf') {
+        while (doneCount < jobs.length) {
+          const ready = jobs.filter(j => j.rem > 0 && j.arr <= t);
+          if (!ready.length) { pushSlice('Idle', 1); t++; continue; }
+          ready.sort((a, b) => a.rem - b.rem || a.arr - b.arr);
+          const j = ready[0];
+          if (j.start === null) j.start = t;
+          pushSlice(j.n, 1); j.rem--; t++;
+          if (j.rem === 0) { j.end = t; doneCount++; }
+        }
+      } else if (algo === 'rr') {
+        const queue = [];
+        const added = new Set();
+        const enqueueArrivals = upTo => {
+          jobs.filter(j => j.arr <= upTo && !added.has(j.n)).sort((a, b) => a.arr - b.arr).forEach(j => { added.add(j.n); queue.push(j); });
+        };
+        enqueueArrivals(0);
+        while (doneCount < jobs.length) {
+          if (!queue.length) {
+            const nxt = Math.min(...jobs.filter(j => j.rem > 0).map(j => j.arr));
+            pushSlice('Idle', nxt - t); t = nxt; enqueueArrivals(t); continue;
+          }
+          const j = queue.shift();
+          if (j.start === null) j.start = t;
+          const run = Math.min(q, j.rem);
+          pushSlice(j.n, run); t += run; j.rem -= run;
+          enqueueArrivals(t);
+          if (j.rem > 0) queue.push(j); else { j.end = t; doneCount++; }
+        }
       } else {
-        const queue = jobs.map(j => [...j]);
-        while (queue.length) {
-          const [n, rem] = queue.shift();
-          const run = Math.min(q, rem);
-          slices.push([n, run]); t += run;
-          if (rem > run) queue.push([n, rem - run]); else done[n] = t;
+        const quanta = [4, 2, 1];
+        const qs = [[], [], []];
+        const added = new Set();
+        const enq = upTo => {
+          jobs.filter(j => j.arr <= upTo && !added.has(j.n)).sort((a, b) => a.arr - b.arr).forEach(j => {
+            added.add(j.n); j.level = 2; j.usedAtLvl = 0; qs[2].push(j);
+          });
+        };
+        enq(0);
+        let sinceBoost = 0;
+        while (doneCount < jobs.length) {
+          if (sinceBoost >= boost) {
+            const all = [...qs[2], ...qs[1], ...qs[0]];
+            qs[2] = []; qs[1] = []; qs[0] = [];
+            all.forEach(j => { j.level = 2; j.usedAtLvl = 0; qs[2].push(j); });
+            sinceBoost = 0;
+          }
+          const lvl = qs[2].length ? 2 : qs[1].length ? 1 : qs[0].length ? 0 : -1;
+          if (lvl < 0) { pushSlice('Idle', 1); t++; sinceBoost++; enq(t); continue; }
+          const j = qs[lvl][0];
+          if (j.start === null) j.start = t;
+          pushSlice(j.n, 1); j.rem--; j.usedAtLvl++; t++; sinceBoost++;
+          enq(t);
+          if (j.rem === 0) {
+            qs[lvl].shift(); j.end = t; doneCount++;
+          } else if (j.usedAtLvl >= quanta[lvl]) {
+            qs[lvl].shift();
+            j.level = Math.max(0, lvl - 1);
+            j.usedAtLvl = 0;
+            qs[j.level].push(j);
+          }
         }
       }
-      const avgWait = jobs.reduce((s, [n, d]) => s + (done[n] - d), 0) / jobs.length;
-      const total = t;
-      el.querySelector('[data-out]').innerHTML = `
-        <div class="gantt">${slices.map(([n, d]) => `<span class="g-seg g-${n.toLowerCase()}" style="flex:${d}">${n} (${d})</span>`).join('')}</div>
-        <div class="lab-stats" style="margin-top:.75rem">
-          ${jobs.map(([n, d]) => `<div class="lab-stat"><span>Việc ${n} (cần ${d})</span><b>Xong t=${done[n]} (chờ ${done[n] - d})</b></div>`).join('')}
-          <div class="lab-stat"><span>Chờ trung bình</span><b>${avgWait.toFixed(2)}</b></div>
-        </div>`;
+      return { jobs, slices, switches };
     };
-    el.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) { algo = a; render(); } });
-    el.querySelector('[data-q]').oninput = e => { q = Number(e.target.value); render(); };
+
+    const render = () => {
+      const { jobs, slices, switches } = runSim();
+      const avgResp = jobs.reduce((s, j) => s + (j.start - j.arr), 0) / jobs.length;
+      const avgTurn = jobs.reduce((s, j) => s + (j.end - j.arr), 0) / jobs.length;
+      const avgWait = jobs.reduce((s, j) => s + (j.end - j.arr - j.burst), 0) / jobs.length;
+      const segCls = n => (n === 'Idle' ? 'g-idle' : `g-${n.toLowerCase()}`);
+      const notes = {
+        fcfs: 'FCFS chạy đúng thứ tự đến. Nếu việc dài đứng đầu (A=6), việc ngắn B, C đứng sau phải chờ dài (Convoy Effect).',
+        sjf: 'SJF chọn việc ngắn nhất trong các việc đã đến, không cắt ngang. Tối ưu Turnaround khi các việc đến cùng lúc.',
+        stcf: 'STCF (Shortest Time-to-Completion First) cho phép cắt ngang việc dài khi có việc ngắn hơn mới đến → tối ưu Turnaround tuyệt đối.',
+        rr: `Round-Robin xoay vòng với quantum q = ${q}: giảm mạnh Response Time (mọi tiến trình được phản hồi sớm), đánh đổi tăng nhẹ Turnaround và số lần Context Switch.`,
+        mlfq: `MLFQ 3 hàng đợi (Q2: q=1, Q1: q=2, Q0: q=4) + Priority Boost mỗi ${boost} nhịp: việc mới vào Q2 ưu tiên cao nên phản hồi tức thì, việc nặng CPU tự hạ xuống Q0, còn Boost chống đói CPU.`,
+      };
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-presets" style="margin:0">${Object.entries(SETS).map(([k, v]) => `<button type="button" class="lab-chip${k === setKey ? ' is-on' : ''}" data-set="${k}">${esc(v.name)}</button>`).join('')}</div>
+        </div>
+        <div class="lab-row" style="margin-top:.7rem">
+          <div class="lab-presets" style="margin:0">${ALGOS.map(([k, lbl]) => `<button type="button" class="lab-chip${k === algo ? ' is-on' : ''}" data-a="${k}">${lbl}</button>`).join('')}</div>
+          ${algo === 'rr' ? `<label class="lab-inline">Quantum q=<input type="range" data-q min="1" max="5" value="${q}"><b>${q}</b></label>` : ''}
+          ${algo === 'mlfq' ? `<label class="lab-inline">Priority Boost S=<input type="range" data-b min="5" max="16" value="${boost}"><b>${boost}</b></label>` : ''}
+        </div>
+        <div class="gantt">${slices.map(([n, d]) => `<span class="g-seg ${segCls(n)}" style="flex:${d}">${n}(${d})</span>`).join('')}</div>
+        <div class="db-mini-tbl" style="margin-top:.75rem"><table>
+          <thead><tr><th>Việc</th><th>Đến (Arrival)</th><th>Cần (Burst)</th><th>Bắt đầu</th><th>Xong</th><th>Response</th><th>Turnaround</th><th>Waiting</th></tr></thead>
+          <tbody>${jobs.map(j => `<tr><td><b>${j.n}</b></td><td>${j.arr}</td><td>${j.burst}</td><td>${j.start}</td><td>${j.end}</td><td>${j.start - j.arr}</td><td>${j.end - j.arr}</td><td>${j.end - j.arr - j.burst}</td></tr>`).join('')}</tbody>
+        </table></div>
+        <div class="lab-stats">
+          <div class="lab-stat"><span>Response TB (Phản hồi)</span><b>${avgResp.toFixed(2)} ms</b></div>
+          <div class="lab-stat"><span>Turnaround TB (Hoàn tất)</span><b>${avgTurn.toFixed(2)} ms</b></div>
+          <div class="lab-stat"><span>Waiting TB (Chờ đợi)</span><b>${avgWait.toFixed(2)} ms</b></div>
+          <div class="lab-stat"><span>Context Switches</span><b>${switches} lần</b></div>
+        </div>
+        <div class="dsa-note">${esc(notes[algo])}</div>`;
+      el.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { setKey = b.dataset.set; render(); });
+      el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { algo = b.dataset.a; render(); });
+      el.querySelector('[data-q]')?.addEventListener('input', e => { q = Number(e.target.value); render(); });
+      el.querySelector('[data-b]')?.addEventListener('input', e => { boost = Number(e.target.value); render(); });
+    };
     render();
   },
 
   'os-race'(el) {
-    let locked = false;
-    el.innerHTML = `
-      <div class="lab-row">
-        <button type="button" class="btn" data-lock>Khóa Mutex: đang TẮT (dính Race Condition)</button>
-      </div>
-      <div class="lab-list" data-out></div>`;
-    const render = () => {
-      el.querySelector('[data-lock]').textContent = locked ? 'Khóa Mutex: đang BẬT (an toàn)' : 'Khóa Mutex: đang TẮT (dính Race Condition)';
-      const rows = locked
-        ? [
-          ['Bước 1', 'Luồng A lấy khóa, đọc số dư = 500, trừ 100 → ghi 400, nhả khóa', '400', 'is-ok'],
-          ['Bước 2', 'Luồng B chờ xong mới lấy khóa, đọc số dư = 400, trừ 200 → ghi 200', '200', 'is-ok'],
-          ['Kết quả', 'Đúng số dư thực tế: 500 - 100 - 200 = 200', 'AN TOÀN', 'is-ok'],
-        ]
-        : [
-          ['Bước 1', 'Luồng A đọc số dư = 500 rồi bị CPU chuyển sang Luồng B', 'A thấy 500', 'is-warn'],
-          ['Bước 2', 'Luồng B cũng đọc số dư = 500 (chưa bị A ghi đè)', 'B thấy 500', 'is-warn'],
-          ['Bước 3', 'Luồng A ghi 500 - 100 = 400; ngay sau đó Luồng B ghi 500 - 200 = 300', 'Mất 100!', 'is-err'],
-        ];
-      el.querySelector('[data-out]').innerHTML = rows.map(([b, txt, tag, cls]) =>
-        `<div class="lab-kv"><span><b>${b}:</b> ${txt}</span><span class="lab-badge ${cls}">${tag}</span></div>`).join('');
+    const MODES = {
+      nolock: {
+        name: 'Không khóa (Race Condition)',
+        cls: 'is-err',
+        summary: 'Mất 100! Số dư đúng phải là 200, nhưng vì B ghi đè lên kết quả của A nên RAM vẫn còn 300.',
+        steps: [
+          { who: 'Khởi tạo', ram: 500, rA: '--', rB: '--', lock: 'Không dùng', desc: 'Tài khoản chung trong RAM = 500. Luồng A muốn rút 100, Luồng B muốn rút 200.' },
+          { who: 'Luồng A', ram: 500, rA: '500', rB: '--', lock: 'Không dùng', desc: 'LOAD R1, [balance] → A đọc 500 vào thanh ghi R1.' },
+          { who: 'Luồng A', ram: 500, rA: '400', rB: '--', lock: 'Không dùng', desc: 'SUB R1, 100 → R1 = 400 (chưa kịp ghi về RAM thì Timer Interrupt ngắt A!).' },
+          { who: 'Luồng B', ram: 500, rA: '400', rB: '500', lock: 'Không dùng', desc: 'CPU chuyển sang B. LOAD R2, [balance] → B cũng đọc đúng 500 cũ!' },
+          { who: 'Luồng B', ram: 500, rA: '400', rB: '300', lock: 'Không dùng', desc: 'SUB R2, 200 → R2 = 300.' },
+          { who: 'Luồng A', ram: 400, rA: '400', rB: '300', lock: 'Không dùng', desc: 'STORE [balance], R1 → A ghi 400 xuống RAM.' },
+          { who: 'Luồng B', ram: 300, rA: '400', rB: '300', lock: 'MẤT DỮ LIỆU', desc: 'STORE [balance], R2 → B ghi 300 đè lên 400 của A! Khoản trừ 100 biến mất hoàn toàn.' },
+        ],
+      },
+      mutex: {
+        name: 'Khóa Mutex (Ngủ khi chờ)',
+        cls: 'is-ok',
+        summary: 'AN TOÀN (Số dư = 200). Mutex đảm bảo chỉ 1 luồng vào miền găng; luồng còn lại chuyển sang Blocked (không đốt CPU).',
+        steps: [
+          { who: 'Khởi tạo', ram: 500, rA: '--', rB: '--', lock: 'Tự do (0)', desc: 'Số dư RAM = 500. Cả hai luồng đều phải gọi lock(&mtx) trước khi vào miền găng.' },
+          { who: 'Luồng A', ram: 500, rA: '500', rB: '--', lock: 'A đang giữ', desc: 'A lấy được khóa mtx, LOAD R1 = 500 và tính SUB R1, 100 → 400.' },
+          { who: 'Luồng B', ram: 500, rA: '400', rB: '--', lock: 'A giữ (B ngủ)', desc: 'CPU chuyển sang B. B gọi lock(&mtx) thấy A đang giữ → nhân OS đưa B vào hàng đợi ngủ (futex wait), trả CPU ngay.' },
+          { who: 'Luồng A', ram: 400, rA: '400', rB: '--', lock: 'Tự do (đánh thức B)', desc: 'A ghi STORE [balance] = 400 rồi gọi unlock(&mtx), đánh thức B sang Ready.' },
+          { who: 'Luồng B', ram: 200, rA: '400', rB: '200', lock: 'Tự do', desc: 'B lấy khóa mtx, đọc số dư mới 400, trừ 200 → ghi 200 và nhả khóa. Chính xác 100%!' },
+        ],
+      },
+      cas: {
+        name: 'Atomic CAS (Lock-Free)',
+        cls: 'is-ok',
+        summary: 'AN TOÀN (Số dư = 200). Không cần khóa nặng: CPU dùng lệnh nguyên tử Compare-And-Swap phát hiện dữ liệu đã đổi và tự thử lại.',
+        steps: [
+          { who: 'Khởi tạo', ram: 500, rA: '--', rB: '--', lock: 'Lock-free CAS', desc: 'Cả hai luồng chạy song song không khóa, cập nhật bằng lệnh phần cứng CAS(addr, expected, new).' },
+          { who: 'A & B song song', ram: 500, rA: 'old=500→400', rB: 'old=500→300', lock: 'Lock-free CAS', desc: 'Cả A và B đều đọc old = 500 và tự tính giá trị mới cục bộ (400 và 300).' },
+          { who: 'Luồng A', ram: 400, rA: 'CAS OK ✓', rB: 'old=500→300', lock: 'Lock-free CAS', desc: 'A chạy CAS(&balance, 500, 400): RAM đang bằng 500 nên CPU đổi thành 400 trong 1 thao tác nguyên tử!' },
+          { who: 'Luồng B', ram: 400, rA: 'Xong', rB: 'CAS FAIL ✗', lock: 'Retry!', desc: 'B chạy CAS(&balance, 500, 300): thấy RAM hiện là 400 ≠ 500 → phần cứng từ chối ghi đè!' },
+          { who: 'Luồng B (Retry)', ram: 200, rA: 'Xong', rB: 'CAS OK ✓', lock: 'Lock-free CAS', desc: 'B đọc lại old = 400, tính 400 - 200 = 200 → CAS(&balance, 400, 200) thành công!' },
+        ],
+      },
     };
-    el.querySelector('[data-lock]').onclick = () => { locked = !locked; render(); };
+    let mode = 'nolock', step = 0;
+    const render = () => {
+      const m = MODES[mode];
+      const cur = m.steps[step];
+      const atEnd = step === m.steps.length - 1;
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-mode-tabs">${Object.entries(MODES).map(([k, v]) => `<button type="button" class="lab-chip${k === mode ? ' is-on' : ''}" data-rm="${k}">${esc(v.name)}</button>`).join('')}</div>
+          <div class="dsa-play">
+            <button type="button" class="lab-chip" data-ra="prev" ${step === 0 ? 'disabled' : ''}>← Lùi</button>
+            <button type="button" class="btn" data-ra="next">${atEnd ? 'Chạy lại ↺' : 'Bước CPU tiếp ▶'}</button>
+            <button type="button" class="lab-chip" data-ra="end">Tới kết quả</button>
+          </div>
+        </div>
+        <div class="lab-stats">
+          <div class="lab-stat"><span>RAM [balance]</span><b>${cur.ram}</b></div>
+          <div class="lab-stat"><span>Thanh ghi Luồng A (rút 100)</span><b>${esc(cur.rA)}</b></div>
+          <div class="lab-stat"><span>Thanh ghi Luồng B (rút 200)</span><b>${esc(cur.rB)}</b></div>
+          <div class="lab-stat"><span>Trạng thái đồng bộ</span><b>${esc(cur.lock)}</b></div>
+        </div>
+        <div class="lab-list">
+          ${m.steps.map((s, i) => `<div class="lab-kv os-step-row${i === step ? ' is-now' : ''}" style="${i > step ? 'opacity:.5' : ''}">
+            <span><span class="lab-badge">${i + 1}. ${esc(s.who)}</span> ${esc(s.desc)}</span>
+            <span class="lab-badge ${i === m.steps.length - 1 ? m.cls : ''}">RAM=${s.ram}</span>
+          </div>`).join('')}
+        </div>
+        ${atEnd ? `<div class="dsa-note ${m.cls}">${esc(m.summary)}</div>` : ''}`;
+      el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { mode = b.dataset.rm; step = 0; render(); });
+      el.querySelector('[data-ra="prev"]')?.addEventListener('click', () => { if (step > 0) { step--; render(); } });
+      el.querySelector('[data-ra="next"]')?.addEventListener('click', () => { step = atEnd ? 0 : step + 1; render(); });
+      el.querySelector('[data-ra="end"]')?.addEventListener('click', () => { step = m.steps.length - 1; render(); });
+    };
+    render();
+  },
+
+  'os-prodcons'(el) {
+    const CAP = 4;
+    let buf = ['Item#1', 'Item#2'];
+    let seq = 3, blockedP = 0, blockedC = 0, deadlocked = false;
+    let log = ['Khởi tạo bộ đệm 4 ô (đang có 2 phần tử): empty = 2, full = 2, mutex = 1.'];
+
+    const addLog = s => { log = [s, ...log].slice(0, 6); };
+    const render = () => {
+      const empty = CAP - buf.length - blockedP;
+      const full = buf.length - blockedC;
+      el.innerHTML = `
+        <div class="lab-row">
+          <button type="button" class="btn" data-pc="prod" ${deadlocked ? 'disabled' : ''}>+ Producer nạp (wait empty → lock)</button>
+          <button type="button" class="btn btn-soft" data-pc="cons" ${deadlocked ? 'disabled' : ''}>- Consumer lấy (wait full → lock)</button>
+          <button type="button" class="lab-chip" data-pc="dead">Thử lỗi đảo khóa (Deadlock!)</button>
+          <button type="button" class="lab-chip" data-pc="reset">Đặt lại</button>
+        </div>
+        <div class="os-buf">
+          ${Array.from({ length: CAP }, (_, i) => `<div class="os-buf-slot${buf[i] ? ' is-full' : ''}">${buf[i] ? esc(buf[i]) : `Ô #${i + 1} (Trống)`}</div>`).join('')}
+        </div>
+        <div class="lab-stats">
+          <div class="lab-stat"><span>Semaphore empty (ô trống)</span><b>${empty}</b></div>
+          <div class="lab-stat"><span>Semaphore full (ô đầy)</span><b>${full}</b></div>
+          <div class="lab-stat"><span>Semaphore mutex</span><b>${deadlocked ? '0 (BỊ ÔM CỨNG!)' : '1 (Tự do)'}</b></div>
+          <div class="lab-stat"><span>Luồng đang ngủ chờ</span><b>P:${blockedP} · C:${blockedC}</b></div>
+        </div>
+        ${deadlocked ? `<div class="dsa-note is-err">✗ DEADLOCK! Producer gọi wait(mutex) TRƯỚC wait(empty) khi bộ đệm đã đầy: Producer ôm chặt mutex rồi ngủ chờ ô trống, trong khi Consumer muốn vào lấy hàng để tạo ô trống thì lại bị chặn ngay cửa mutex! Quy tắc vàng: luôn gọi wait(empty/full) TRƯỚC wait(mutex).</div>` : ''}
+        <div class="lab-list">${log.map((l, i) => `<div class="lab-kv"><span><span class="lab-badge">${i === 0 ? 'Mới' : `-${i}`}</span> ${esc(l)}</span></div>`).join('')}</div>`;
+      el.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => {
+        const a = b.dataset.pc;
+        if (a === 'prod') {
+          if (buf.length < CAP) {
+            const item = `Item#${seq++}`;
+            buf.push(item);
+            if (blockedC > 0) {
+              blockedC--;
+              const got = buf.shift();
+              addLog(`Producer nạp ${item} → signal(full) đánh thức ngay 1 Consumer đang ngủ lấy ${got}!`);
+            } else {
+              addLog(`Producer: wait(empty) → wait(mutex) → nạp ${item} → signal(mutex) → signal(full).`);
+            }
+          } else {
+            blockedP++;
+            addLog(`Bộ đệm đã ĐẦY (${CAP}/${CAP})! Producer giảm empty → ngủ trong hàng đợi chờ Consumer lấy bớt.`);
+          }
+        } else if (a === 'cons') {
+          if (buf.length > 0) {
+            const got = buf.shift();
+            if (blockedP > 0) {
+              blockedP--;
+              const item = `Item#${seq++}`;
+              buf.push(item);
+              addLog(`Consumer lấy ${got} → signal(empty) đánh thức ngay Producer đang ngủ nạp ${item}!`);
+            } else {
+              addLog(`Consumer: wait(full) → wait(mutex) → lấy ${got} → signal(mutex) → signal(empty).`);
+            }
+          } else {
+            blockedC++;
+            addLog('Bộ đệm đang RỖNG (0/4)! Consumer giảm full → ngủ trong hàng đợi chờ Producer nạp hàng.');
+          }
+        } else if (a === 'dead') {
+          buf = ['Item#1', 'Item#2', 'Item#3', 'Item#4'];
+          blockedP = 1; blockedC = 1; deadlocked = true;
+          addLog('Bẫy Deadlock: Bộ đệm đầy 4/4, Producer ôm mutex trước rồi ngủ trên empty=0; Consumer chờ mutex mãi mãi!');
+        } else if (a === 'reset') {
+          buf = ['Item#1', 'Item#2']; seq = 3; blockedP = 0; blockedC = 0; deadlocked = false;
+          log = ['Đã đặt lại bộ đệm 4 ô (2 phần tử): empty = 2, full = 2, mutex = 1.'];
+        }
+        render();
+      });
+    };
+    render();
+  },
+
+  'os-banker'(el) {
+    const CASES = {
+      safe: {
+        name: 'Chuẩn Silberschatz (AN TOÀN)',
+        avail: [3, 3, 2],
+        procs: [
+          { id: 'P0', alloc: [0, 1, 0], max: [7, 5, 3] },
+          { id: 'P1', alloc: [2, 0, 0], max: [3, 2, 2] },
+          { id: 'P2', alloc: [3, 0, 2], max: [9, 0, 2] },
+          { id: 'P3', alloc: [2, 1, 1], max: [2, 2, 2] },
+          { id: 'P4', alloc: [0, 0, 2], max: [4, 3, 3] },
+        ],
+      },
+      reqOk: {
+        name: 'Thử cấp P1 xin (1, 0, 2) → Hợp lệ',
+        avail: [2, 3, 0],
+        procs: [
+          { id: 'P0', alloc: [0, 1, 0], max: [7, 5, 3] },
+          { id: 'P1', alloc: [3, 0, 2], max: [3, 2, 2] },
+          { id: 'P2', alloc: [3, 0, 2], max: [9, 0, 2] },
+          { id: 'P3', alloc: [2, 1, 1], max: [2, 2, 2] },
+          { id: 'P4', alloc: [0, 0, 2], max: [4, 3, 3] },
+        ],
+      },
+      unsafe: {
+        name: 'Trạng thái KHÔNG AN TOÀN (Cạn tài nguyên)',
+        avail: [1, 0, 0],
+        procs: [
+          { id: 'P0', alloc: [2, 1, 1], max: [5, 4, 3] },
+          { id: 'P1', alloc: [1, 2, 0], max: [4, 3, 2] },
+          { id: 'P2', alloc: [2, 0, 2], max: [6, 2, 4] },
+          { id: 'P3', alloc: [1, 1, 1], max: [3, 3, 2] },
+        ],
+      },
+    };
+    const leq = (a, b) => a.every((v, i) => v <= b[i]);
+    const sub = (a, b) => a.map((v, i) => v - b[i]);
+    const solve = c => {
+      const work = [...c.avail];
+      const finish = c.procs.map(() => false);
+      const trace = [];
+      let progress = true;
+      while (progress) {
+        progress = false;
+        for (let i = 0; i < c.procs.length; i++) {
+          if (finish[i]) continue;
+          const need = sub(c.procs[i].max, c.procs[i].alloc);
+          if (leq(need, work)) {
+            const before = [...work];
+            for (let k = 0; k < 3; k++) work[k] += c.procs[i].alloc[k];
+            finish[i] = true;
+            trace.push({ id: c.procs[i].id, need, before, after: [...work] });
+            progress = true;
+          }
+        }
+      }
+      return { safe: finish.every(Boolean), trace, finalWork: work };
+    };
+
+    let cur = 'safe', shown = 0;
+    const render = () => {
+      const c = CASES[cur];
+      const res = solve(c);
+      const visible = res.trace.slice(0, shown);
+      const doneSet = new Set(visible.map(x => x.id));
+      const curWork = visible.length ? visible[visible.length - 1].after : c.avail;
+      const doneAll = shown >= res.trace.length;
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-presets" style="margin:0">${Object.entries(CASES).map(([k, v]) => `<button type="button" class="lab-chip${k === cur ? ' is-on' : ''}" data-bk="${k}">${esc(v.name)}</button>`).join('')}</div>
+          <div class="dsa-play">
+            <button type="button" class="btn" data-ba="step">${doneAll ? 'Chạy lại ↺' : 'Chọn tiến trình tiếp ▶'}</button>
+            <button type="button" class="lab-chip" data-ba="all">Tìm trọn chuỗi</button>
+          </div>
+        </div>
+        <div class="db-mini-tbl" style="margin-top:.75rem"><table>
+          <thead><tr><th>Tiến trình</th><th>Allocation (Đang giữ)</th><th>Max (Cần tối đa)</th><th>Need = Max − Alloc</th><th>So với Work [${curWork.join(', ')}]</th></tr></thead>
+          <tbody>${c.procs.map(p => {
+            const need = sub(p.max, p.alloc);
+            const isDone = doneSet.has(p.id);
+            const canRun = !isDone && leq(need, curWork);
+            return `<tr class="${isDone ? 'is-hit' : canRun ? 'is-nullrow' : ''}">
+              <td><b>${p.id}</b></td>
+              <td>(${p.alloc.join(', ')})</td>
+              <td>(${p.max.join(', ')})</td>
+              <td><b>(${need.join(', ')})</b></td>
+              <td>${isDone ? '✓ Đã xong & trả tài nguyên' : canRun ? '✓ Đủ cấp (Need ≤ Work)' : '✗ Chưa đủ, phải chờ'}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table></div>
+        <div class="lab-stats">
+          <div class="lab-stat"><span>Available / Work (A, B, C)</span><b>(${curWork.join(', ')})</b></div>
+          <div class="lab-stat"><span>Chuỗi tìm được</span><b>${visible.length ? visible.map(x => x.id).join(' → ') : 'Chưa chạy'}</b></div>
+          <div class="lab-stat"><span>Kết luận Banker</span><b>${!doneAll ? 'Đang duyệt...' : res.safe ? 'AN TOÀN ✓' : 'KHÔNG AN TOÀN ✗'}</b></div>
+        </div>
+        ${visible.length ? `<div class="lab-list">${visible.map((s, i) => `<div class="lab-kv"><span><b>Bước ${i + 1}:</b> Chọn <b>${s.id}</b> vì Need (${s.need.join(',')}) ≤ Work (${s.before.join(',')}) → chạy xong trả Allocation → Work mới = <b>(${s.after.join(',')})</b></span></div>`).join('')}</div>` : ''}
+        ${doneAll ? `<div class="dsa-note ${res.safe ? 'is-ok' : 'is-err'}">${res.safe ? `✓ Tìm thấy chuỗi an toàn: <${res.trace.map(x => x.id).join(' → ')}> — mọi tiến trình đều có thể hoàn thành mà không dính Deadlock.` : '✗ KHÔNG AN TOÀN! Không còn tiến trình nào có Need ≤ Work hiện tại. Nếu OS chấp nhận phân bổ này, hệ thống có nguy cơ Deadlock — Banker từ chối yêu cầu!'}</div>` : ''}`;
+      el.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => { cur = b.dataset.bk; shown = 0; render(); });
+      el.querySelector('[data-ba="step"]').onclick = () => { shown = doneAll ? 0 : shown + 1; render(); };
+      el.querySelector('[data-ba="all"]').onclick = () => { shown = res.trace.length; render(); };
+    };
+    render();
+  },
+
+  'os-alloc'(el) {
+    const TOTAL = 100;
+    const initBlocks = () => [
+      { id: 'A', size: 20, free: false, color: 'is-used' },
+      { id: null, size: 15, free: true },
+      { id: 'B', size: 25, free: false, color: 'is-used-b' },
+      { id: null, size: 30, free: true },
+      { id: 'C', size: 10, free: false, color: 'is-used-c' },
+    ];
+    const COLORS = ['is-used', 'is-used-b', 'is-used-c', 'is-used-d'];
+    let blocks = initBlocks(), policy = 'first', coalesce = true, reqSize = 14, seq = 0;
+    let note = 'Bấm "malloc()" để cấp phát khối mới theo chiến lược đang chọn, hoặc bấm trực tiếp vào khối màu trên thanh RAM để gọi free().';
+
+    const mergeFree = list => {
+      if (!coalesce) return list;
+      const out = [];
+      for (const b of list) {
+        if (b.free && out.length && out[out.length - 1].free) out[out.length - 1].size += b.size;
+        else out.push({ ...b });
+      }
+      return out;
+    };
+
+    const alloc = size => {
+      const sz = Math.max(1, Math.min(TOTAL, Math.round(size)));
+      const cands = blocks.map((b, i) => ({ b, i })).filter(x => x.b.free && x.b.size >= sz);
+      if (!cands.length) {
+        const totFree = blocks.filter(b => b.free).reduce((s, b) => s + b.size, 0);
+        note = `✗ malloc(${sz} KB) THẤT BẠI! Tổng RAM trống là ${totFree} KB nhưng không có mảnh trống liên tục nào đủ ${sz} KB → Phân mảnh ngoài (External Fragmentation)!`;
+        return;
+      }
+      let pick = cands[0];
+      if (policy === 'best') pick = cands.reduce((a, b) => (b.b.size < a.b.size ? b : a));
+      if (policy === 'worst') pick = cands.reduce((a, b) => (b.b.size > a.b.size ? b : a));
+      const lbl = String.fromCharCode(68 + (seq++ % 22));
+      const clr = COLORS[seq % COLORS.length];
+      const rem = pick.b.size - sz;
+      const ins = [{ id: lbl, size: sz, free: false, color: clr }];
+      if (rem > 0) ins.push({ id: null, size: rem, free: true });
+      blocks.splice(pick.i, 1, ...ins);
+      note = `✓ ${policy.toUpperCase()} FIT cấp khối ${lbl} (${sz} KB) vào hố trống ${pick.b.size} KB${rem ? ` (dư lại mảnh trống ${rem} KB)` : ' (vừa khít!)'}.`;
+    };
+
+    const render = () => {
+      const used = blocks.filter(b => !b.free).reduce((s, b) => s + b.size, 0);
+      const totalFree = TOTAL - used;
+      const maxFree = Math.max(0, ...blocks.filter(b => b.free).map(b => b.size));
+      const extFrag = totalFree > 0 ? Math.round((1 - maxFree / totalFree) * 100) : 0;
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-presets" style="margin:0">
+            <button type="button" class="lab-chip${policy === 'first' ? ' is-on' : ''}" data-ap="first">First Fit</button>
+            <button type="button" class="lab-chip${policy === 'best' ? ' is-on' : ''}" data-ap="best">Best Fit</button>
+            <button type="button" class="lab-chip${policy === 'worst' ? ' is-on' : ''}" data-ap="worst">Worst Fit</button>
+            <button type="button" class="lab-chip${coalesce ? ' is-on' : ''}" data-ac="toggle">Gộp ô trống (Coalescing): ${coalesce ? 'BẬT' : 'TẮT'}</button>
+          </div>
+          <div class="dsa-play">
+            <label class="lab-inline">Xin (KB)<input type="number" data-asz min="2" max="80" value="${reqSize}" style="width:68px"></label>
+            <button type="button" class="btn" data-aa="malloc">malloc()</button>
+            <button type="button" class="lab-chip" data-aa="reset">Đặt lại</button>
+          </div>
+        </div>
+        <div class="os-mem-bar" role="group" aria-label="Bản đồ bộ nhớ Heap 100 KB">
+          ${blocks.map((b, i) => `<button type="button" class="os-mem-seg ${b.free ? 'is-free' : b.color}" style="flex:${b.size}" data-fi="${i}" title="${b.free ? `Ô trống ${b.size} KB` : `Bấm để free(${b.id})`}">
+            <span>${b.free ? 'Trống' : b.id}</span><small>${b.size}K</small>
+          </button>`).join('')}
+        </div>
+        <div class="lab-stats">
+          <div class="lab-stat"><span>Đã cấp / Tổng Heap</span><b>${used} / ${TOTAL} KB</b></div>
+          <div class="lab-stat"><span>Tổng RAM trống</span><b>${totalFree} KB (${blocks.filter(b => b.free).length} mảnh)</b></div>
+          <div class="lab-stat"><span>Mảnh trống lớn nhất</span><b>${maxFree} KB</b></div>
+          <div class="lab-stat"><span>Phân mảnh ngoài</span><b>${extFrag}%</b></div>
+        </div>
+        <div class="dsa-note ${note.startsWith('✗') ? 'is-err' : 'is-ok'}">${esc(note)}</div>`;
+      el.querySelectorAll('[data-ap]').forEach(b => b.onclick = () => { policy = b.dataset.ap; render(); });
+      el.querySelector('[data-ac]').onclick = () => { coalesce = !coalesce; if (coalesce) blocks = mergeFree(blocks); render(); };
+      el.querySelector('[data-asz]').oninput = e => { reqSize = Number(e.target.value) || 10; };
+      el.querySelector('[data-aa="malloc"]').onclick = () => { alloc(reqSize); render(); };
+      el.querySelector('[data-aa="reset"]').onclick = () => { blocks = initBlocks(); seq = 0; note = 'Đã khôi phục Heap mẫu (2 hố trống 15 KB và 30 KB).'; render(); };
+      el.querySelectorAll('[data-fi]').forEach(btn => btn.onclick = () => {
+        const idx = Number(btn.dataset.fi);
+        const blk = blocks[idx];
+        if (!blk || blk.free) return;
+        const name = blk.id, sz = blk.size;
+        blocks[idx] = { id: null, size: sz, free: true };
+        blocks = mergeFree(blocks);
+        note = `free(${name}, ${sz} KB): trả khối về Free List${coalesce ? ' và gộp với hố trống liền kề (nếu có)' : ' (đang TẮT coalescing — các hố trống kề nhau bị chia nhỏ!)'}.`;
+        render();
+      });
+    };
+    render();
+  },
+
+  'os-tlb'(el) {
+    const PT = [
+      { vpn: 0, pfn: 5, valid: 1, perm: 'R-X', note: 'Mã lệnh (Code)' },
+      { vpn: 1, pfn: 9, valid: 1, perm: 'RW-', note: 'Biến toàn cục (Data)' },
+      { vpn: 2, pfn: 12, valid: 1, perm: 'RW-', note: 'Heap ứng dụng' },
+      { vpn: 3, pfn: 7, valid: 1, perm: 'RW-', note: 'Heap mở rộng' },
+      { vpn: 5, pfn: 2, valid: 1, perm: 'RW-', note: 'Stack tiến trình' },
+      { vpn: 9, pfn: null, valid: 0, perm: '---', note: 'Chưa nạp vào RAM (trên đĩa / Swap)' },
+    ];
+    const PRESETS = [
+      ['0x23A4', 'Heap (VPN 2)'],
+      ['0x23B8', 'Cùng trang VPN 2 (TLB Hit!)'],
+      ['0x004C', 'Code (VPN 0)'],
+      ['0x5100', 'Stack (VPN 5)'],
+      ['0x9020', 'Trang trên đĩa (Page Fault!)'],
+    ];
+    let tlb = [{ vpn: 0, pfn: 5 }, { vpn: 1, pfn: 9 }];
+    let addrHex = '0x23A4', hitRate = 95, lastRes = null;
+
+    const lookup = raw => {
+      const val = Number.parseInt(String(raw).trim(), 16);
+      if (Number.isNaN(val) || val < 0 || val > 0xFFFF) {
+        lastRes = { cls: 'is-err', title: 'Địa chỉ không hợp lệ', detail: 'Nhập số hex 16-bit từ 0x0000 tới 0xFFFF (ví dụ 0x23A4).' };
+        return;
+      }
+      addrHex = `0x${val.toString(16).toUpperCase().padStart(4, '0')}`;
+      const vpn = (val >>> 12) & 0xF;
+      const offset = val & 0xFFF;
+      const inTlb = tlb.find(x => x.vpn === vpn);
+      if (inTlb) {
+        tlb = [...tlb.filter(x => x.vpn !== vpn), inTlb];
+        const phys = (inTlb.pfn << 12) | offset;
+        lastRes = {
+          vpn, offset, pfn: inTlb.pfn, phys, hit: true, cls: 'is-ok',
+          title: 'TLB HIT! (~1 ns + 100 ns đọc RAM = 101 ns)',
+          detail: `Tìm thấy ngay VPN ${vpn} → PFN ${inTlb.pfn} trong TLB phần cứng (không cần tra Page Table trên RAM). Ghép PFN ${inTlb.pfn} với Offset 0x${offset.toString(16).toUpperCase().padStart(3, '0')} → Địa chỉ vật lý 0x${phys.toString(16).toUpperCase().padStart(4, '0')}.`,
+        };
+        return;
+      }
+      const pte = PT.find(x => x.vpn === vpn);
+      if (!pte || !pte.valid) {
+        lastRes = {
+          vpn, offset, pfn: null, phys: null, hit: false, cls: 'is-err',
+          title: 'TLB MISS → PAGE FAULT! (Trap vào OS · hàng chục µs – ms)',
+          detail: `VPN ${vpn} không có trong TLB và bit Valid = 0 trong Bảng trang. CPU bắn ngoại lệ Page Fault để nhân OS nạp trang từ ổ đĩa vào RAM rồi chạy lại lệnh.`,
+        };
+        return;
+      }
+      tlb = [...tlb.slice(-2), { vpn, pfn: pte.pfn }];
+      const phys = (pte.pfn << 12) | offset;
+      lastRes = {
+        vpn, offset, pfn: pte.pfn, phys, hit: false, cls: 'is-warn',
+        title: 'TLB MISS → Tra Bảng trang thành công (~201 ns, tốn 2 lần đọc RAM)',
+        detail: `TLB chưa có VPN ${vpn} → MMU tra Bảng trang (Valid=1, PFN=${pte.pfn}, quyền ${pte.perm}), nạp (VPN ${vpn}→PFN ${pte.pfn}) vào TLB cho lần sau, rồi ghép ra địa chỉ vật lý 0x${phys.toString(16).toUpperCase().padStart(4, '0')}.`,
+      };
+    };
+    lookup(addrHex);
+
+    const render = () => {
+      const val = Number.parseInt(addrHex, 16) || 0;
+      const bin = val.toString(2).padStart(16, '0');
+      const vpnBin = bin.slice(0, 4), offBin = bin.slice(4);
+      const h = hitRate / 100;
+      const eat = h * (1 + 100) + (1 - h) * (1 + 200);
+      el.innerHTML = `
+        <div class="lab-row">
+          <label class="lab-inline">Địa chỉ ảo (16-bit, trang 4 KB)<input type="text" data-va value="${esc(addrHex)}" style="width:104px"></label>
+          <button type="button" class="btn" data-tgo>Dịch địa chỉ (MMU)</button>
+          <button type="button" class="lab-chip" data-tclr>Xóa TLB (Flush)</button>
+        </div>
+        <div class="lab-presets">${PRESETS.map(([hx, lbl]) => `<button type="button" class="lab-chip${hx === addrHex ? ' is-on' : ''}" data-tp="${hx}">${hx} · ${lbl}</button>`).join('')}</div>
+        <div class="os-bits">
+          <div class="os-bit-grp is-vpn"><span>4 bit đầu: VPN (Số trang ảo = ${val >>> 12})</span><b>${vpnBin}</b></div>
+          <div class="os-bit-grp is-off"><span>12 bit cuối: Offset trong trang 4 KB (0x${(val & 0xFFF).toString(16).toUpperCase().padStart(3, '0')})</span><b>${offBin.replace(/(.{4})/g, '$1 ').trim()}</b></div>
+        </div>
+        <div class="dsa-note ${lastRes.cls}"><b>${esc(lastRes.title)}</b><br>${esc(lastRes.detail)}</div>
+        <div class="lab-split">
+          <div class="lab-panel">
+            <h3>TLB Cache (3 khe, LRU — nằm ngay trong CPU)</h3>
+            <div class="dsa-slots">${tlb.map(e => `<span class="dsa-slot${lastRes.vpn === e.vpn ? ' is-done' : ''}">VPN ${e.vpn} → PFN ${e.pfn}</span>`).join('') || '<span class="small">TLB rỗng</span>'}</div>
+            <label class="lab-inline" style="margin-top:.8rem">Tỷ lệ TLB Hit<input type="range" data-hr min="50" max="99" value="${hitRate}"><b>${hitRate}%</b></label>
+            <div class="small" style="margin-top:.35rem"><b>EAT (Thời gian truy cập hiệu dụng):</b> <code>${eat.toFixed(1)} ns</code> (TLB 1 ns, RAM 100 ns).</div>
+          </div>
+          <div class="lab-panel">
+            <h3>Bảng trang (Page Table — nằm trong RAM)</h3>
+            <div class="db-mini-tbl"><table><thead><tr><th>VPN</th><th>PFN</th><th>Valid</th><th>Quyền</th><th>Vùng nhớ</th></tr></thead><tbody>
+              ${PT.map(r => `<tr class="${lastRes.vpn === r.vpn ? 'is-hit' : ''}"><td>${r.vpn}</td><td>${r.pfn ?? '--'}</td><td>${r.valid}</td><td>${r.perm}</td><td>${esc(r.note)}</td></tr>`).join('')}
+            </tbody></table></div>
+          </div>
+        </div>`;
+      el.querySelector('[data-tgo]').onclick = () => { lookup(el.querySelector('[data-va]').value); render(); };
+      el.querySelector('[data-tclr]').onclick = () => { tlb = []; lookup(addrHex); render(); };
+      el.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { lookup(b.dataset.tp); render(); });
+      el.querySelector('[data-hr]').oninput = e => { hitRate = Number(e.target.value); render(); };
+    };
     render();
   },
 
   'os-paging'(el) {
-    const seq = [1, 2, 3, 1, 4, 1, 2, 5];
-    let frames = 3;
-    el.innerHTML = `
-      <div class="lab-row">
-        <span class="small">Chuỗi trang cần đọc: <code>${seq.join(', ')}</code></span>
-        <label class="lab-inline">Số khung RAM<input type="range" data-f min="2" max="4" value="3"><b data-fv>3 khung</b></label>
-      </div>
-      <div class="lab-stats" data-out></div>`;
-    const sim = (mode, cap) => {
-      const ram = []; let faults = 0;
-      for (const p of seq) {
+    const PRESETS = {
+      basic: { name: 'Cơ bản (1,2,3,1,4,1,2,5)', seq: [1, 2, 3, 1, 4, 1, 2, 5] },
+      belady: { name: 'Nghịch lý Belady (3 vs 4 khung!)', seq: [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5] },
+      local: { name: 'Cục bộ cao (LRU thắng lớn)', seq: [1, 2, 3, 2, 1, 2, 4, 1, 2, 5, 1, 2] },
+    };
+    const ALGOS = [['fifo', 'FIFO'], ['lru', 'LRU'], ['clock', 'Clock (Second-Chance)'], ['opt', 'OPT (Tối ưu Belady)']];
+    let curPreset = 'belady', seq = [...PRESETS.belady.seq], frames = 3, viewAlgo = 'fifo';
+
+    const runAlgo = (mode, cap, list) => {
+      const ram = [];
+      const refBit = new Map();
+      let hand = 0, faults = 0;
+      const steps = [];
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
         const idx = ram.indexOf(p);
-        if (idx >= 0) { if (mode === 'lru') { ram.splice(idx, 1); ram.push(p); } }
-        else { faults++; if (ram.length === cap) ram.shift(); ram.push(p); }
+        const hit = idx >= 0;
+        let evicted = null;
+        if (hit) {
+          if (mode === 'lru') { ram.splice(idx, 1); ram.push(p); }
+          if (mode === 'clock') refBit.set(p, 1);
+        } else {
+          faults++;
+          if (ram.length < cap) {
+            ram.push(p);
+            if (mode === 'clock') refBit.set(p, 1);
+          } else if (mode === 'fifo' || mode === 'lru') {
+            evicted = ram.shift();
+            ram.push(p);
+          } else if (mode === 'opt') {
+            let farIdx = 0, farDist = -1;
+            ram.forEach((pg, rIdx) => {
+              const nxt = list.indexOf(pg, i + 1);
+              const dist = nxt === -1 ? Infinity : nxt;
+              if (dist > farDist) { farDist = dist; farIdx = rIdx; }
+            });
+            evicted = ram[farIdx];
+            ram[farIdx] = p;
+          } else {
+            while (refBit.get(ram[hand]) === 1) {
+              refBit.set(ram[hand], 0);
+              hand = (hand + 1) % cap;
+            }
+            evicted = ram[hand];
+            refBit.delete(evicted);
+            ram[hand] = p;
+            refBit.set(p, 1);
+            hand = (hand + 1) % cap;
+          }
+        }
+        steps.push({ p, hit, evicted, snap: ram.map(x => (mode === 'clock' ? `${x}(${refBit.get(x) ?? 0})` : String(x))) });
       }
-      return { faults, ram };
+      return { faults, hits: list.length - faults, steps };
+    };
+
+    const render = () => {
+      const res = Object.fromEntries(ALGOS.map(([k]) => [k, runAlgo(k, frames, seq)]));
+      const active = res[viewAlgo];
+      const beladyWarn = curPreset === 'belady' && viewAlgo === 'fifo' && (frames === 3 || frames === 4)
+        ? `Thử kéo qua lại giữa 3 khung (${runAlgo('fifo', 3, seq).faults} lỗi) và 4 khung (${runAlgo('fifo', 4, seq).faults} lỗi): tăng RAM mà FIFO lại BỊ NHIỀU LỖI HƠN! Đó là Nghịch lý Belady (LRU và OPT không bao giờ bị).`
+        : 'OPT là cận dưới lý thuyết (biết trước tương lai). Clock (Second-Chance) là bản xấp xỉ rẻ của LRU được dùng thực tế trong nhân Linux/Windows nhờ 1 bit tham chiếu R.';
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-presets" style="margin:0">${Object.entries(PRESETS).map(([k, v]) => `<button type="button" class="lab-chip${k === curPreset ? ' is-on' : ''}" data-pp="${k}">${esc(v.name)}</button>`).join('')}</div>
+          <label class="lab-inline">Số khung RAM<input type="range" data-f min="2" max="5" value="${frames}"><b>${frames} khung</b></label>
+        </div>
+        <div class="lab-stats">
+          ${ALGOS.map(([k, lbl]) => `<div class="lab-stat" style="cursor:pointer;${k === viewAlgo ? 'border-color:var(--accent);background:var(--accent-soft)' : ''}" data-va="${k}">
+            <span>${lbl}</span><b>${res[k].faults} lỗi · Hit ${Math.round((res[k].hits / seq.length) * 100)}%</b>
+          </div>`).join('')}
+        </div>
+        <div class="db-mini-tbl" style="margin-top:.8rem"><table>
+          <thead><tr><th>Trang truy cập</th>${active.steps.map(s => `<th>${s.p}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${Array.from({ length: frames }, (_, r) => `<tr><td><b>Khung ${r + 1}</b></td>${active.steps.map(s => `<td>${esc(s.snap[r] ?? '·')}</td>`).join('')}</tr>`).join('')}
+            <tr><td><b>Kết quả</b></td>${active.steps.map(s => `<td class="${s.hit ? 'os-mat-hit' : 'os-mat-miss'}">${s.hit ? 'HIT' : 'LỖI'}</td>`).join('')}</tr>
+          </tbody>
+        </table></div>
+        <div class="dsa-note ${curPreset === 'belady' && viewAlgo === 'fifo' && frames === 4 ? 'is-warn' : ''}">${esc(beladyWarn)}</div>`;
+      el.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => { curPreset = b.dataset.pp; seq = [...PRESETS[curPreset].seq]; render(); });
+      el.querySelectorAll('[data-va]').forEach(b => b.onclick = () => { viewAlgo = b.dataset.va; render(); });
+      el.querySelector('[data-f]').oninput = e => { frames = Number(e.target.value); render(); };
+    };
+    render();
+  },
+
+  'os-disk'(el) {
+    let tab = 'sched', head = 53, algo = 'scan', dir = 1;
+    let queueStr = '98, 183, 37, 122, 14, 124, 65, 67';
+    let raidLevel = '5', disks = 4, diskTb = 2;
+
+    const parseQ = s => s.split(/[\s,;]+/).map(Number).filter(n => Number.isFinite(n) && n >= 0 && n <= 199);
+    const runDisk = (kind, start, reqs, up) => {
+      const path = [start];
+      if (kind === 'fcfs') path.push(...reqs);
+      else if (kind === 'sstf') {
+        const rem = [...reqs]; let cur = start;
+        while (rem.length) {
+          let best = 0;
+          for (let i = 1; i < rem.length; i++) if (Math.abs(rem[i] - cur) < Math.abs(rem[best] - cur)) best = i;
+          cur = rem.splice(best, 1)[0]; path.push(cur);
+        }
+      } else if (kind === 'scan') {
+        const hi = reqs.filter(x => x >= start).sort((a, b) => a - b);
+        const lo = reqs.filter(x => x < start).sort((a, b) => b - a);
+        if (up) { path.push(...hi); if (lo.length) path.push(199, ...lo); }
+        else { path.push(...lo); if (hi.length) path.push(0, ...hi); }
+      } else {
+        const hi = reqs.filter(x => x >= start).sort((a, b) => a - b);
+        const lo = reqs.filter(x => x < start).sort((a, b) => a - b);
+        if (up) { path.push(...hi); if (lo.length) path.push(199, 0, ...lo); }
+        else { path.push(...lo.reverse()); if (hi.length) path.push(0, 199, ...hi.reverse()); }
+      }
+      let dist = 0;
+      for (let i = 1; i < path.length; i++) dist += Math.abs(path[i] - path[i - 1]);
+      return { path, dist };
+    };
+
+    const render = () => {
+      if (tab === 'raid') {
+        const n = Math.max(raidLevel === '10' ? 4 : raidLevel === '5' ? 3 : 2, disks);
+        const info = {
+          0: { cap: n * diskTb, fault: '0 ổ (1 ổ chết = MẤT SẠCH)', read: `${n}×`, write: `${n}×`, note: 'Striping thuần: tốc độ tối đa, dung lượng 100%, không có dự phòng lỗi.' },
+          1: { cap: Math.floor(n / 2) * diskTb, fault: `${Math.ceil(n / 2)} ổ (giữ ít nhất 1 bản sao)`, read: `${n}×`, write: '1×', note: 'Mirroring: nhân bản dữ liệu sang ổ đối xứng, an toàn cao nhưng tốn 50% dung lượng.' },
+          5: { cap: (n - 1) * diskTb, fault: '1 ổ bất kỳ (dùng XOR Parity xoay vòng)', read: `${n - 1}×`, write: 'Trung bình (tốn tính Parity)', note: 'Cân bằng tốt nhất giữa dung lượng (N-1) và an toàn; cần tối thiểu 3 ổ.' },
+          10: { cap: Math.floor(n / 2) * diskTb, fault: '1 ổ mỗi cặp Mirror', read: `${n}×`, write: `${Math.floor(n / 2)}×`, note: 'Stripe các cặp Mirror (RAID 1+0): chuẩn vàng cho Database cần IOPS ghi ngẫu nhiên cao.' },
+        }[raidLevel];
+        el.innerHTML = `
+          <div class="dsa-top">
+            <div class="dsa-mode-tabs">
+              <button type="button" class="lab-chip" data-dt="sched">Lập lịch Đầu đọc HDD (Seek Path)</button>
+              <button type="button" class="lab-chip is-on" data-dt="raid">Máy tính RAID 0 · 1 · 5 · 10</button>
+            </div>
+          </div>
+          <div class="lab-row" style="margin-top:.75rem">
+            ${['0', '1', '5', '10'].map(r => `<button type="button" class="lab-chip${r === raidLevel ? ' is-on' : ''}" data-rl="${r}">RAID ${r}</button>`).join('')}
+            <label class="lab-inline">Số ổ<input type="range" data-dn min="2" max="8" step="1" value="${disks}"><b>${n} ổ</b></label>
+            <label class="lab-inline">Dung lượng/ổ<input type="range" data-ds min="1" max="8" value="${diskTb}"><b>${diskTb} TB</b></label>
+          </div>
+          <div class="lab-stats">
+            <div class="lab-stat"><span>Dung lượng dùng được</span><b>${info.cap} TB / ${n * diskTb} TB (${Math.round((info.cap / (n * diskTb)) * 100)}%)</b></div>
+            <div class="lab-stat"><span>Chịu hỏng tối đa</span><b>${esc(info.fault)}</b></div>
+            <div class="lab-stat"><span>Tốc độ Đọc / Ghi</span><b>Đọc ${info.read} · Ghi ${info.write}</b></div>
+          </div>
+          <div class="dsa-note">${esc(info.note)}</div>`;
+        el.querySelectorAll('[data-dt]').forEach(b => b.onclick = () => { tab = b.dataset.dt; render(); });
+        el.querySelectorAll('[data-rl]').forEach(b => b.onclick = () => { raidLevel = b.dataset.rl; render(); });
+        el.querySelector('[data-dn]').oninput = e => { disks = Number(e.target.value); render(); };
+        el.querySelector('[data-ds]').oninput = e => { diskTb = Number(e.target.value); render(); };
+        return;
+      }
+
+      const reqs = parseQ(queueStr);
+      const algos = [['fcfs', 'FCFS'], ['sstf', 'SSTF (Gần nhất)'], ['scan', 'SCAN (Thang máy)'], ['cscan', 'C-SCAN (1 chiều)']];
+      const all = Object.fromEntries(algos.map(([k]) => [k, runDisk(k, head, reqs, dir > 0)]));
+      const active = all[algo];
+      const W = 580, H = Math.max(150, 34 + active.path.length * 18);
+      const xOf = c => 24 + (c / 199) * (W - 48);
+      const pts = active.path.map((c, i) => `${xOf(c).toFixed(1)},${28 + i * 16}`).join(' ');
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-mode-tabs">
+            <button type="button" class="lab-chip is-on" data-dt="sched">Lập lịch Đầu đọc HDD (Seek Path)</button>
+            <button type="button" class="lab-chip" data-dt="raid">Máy tính RAID 0 · 1 · 5 · 10</button>
+          </div>
+        </div>
+        <div class="lab-row" style="margin-top:.75rem">
+          <label class="lab-inline">Đầu đọc ban đầu<input type="range" data-hd min="0" max="199" value="${head}"><b>${head}</b></label>
+          <label class="lab-inline">Hàng đợi cylinder (0–199)<input type="text" data-dq value="${esc(queueStr)}" style="width:230px"></label>
+          <button type="button" class="lab-chip" data-dir>Hướng: ${dir > 0 ? 'Tăng ↑ (→ 199)' : 'Giảm ↓ (→ 0)'}</button>
+        </div>
+        <div class="lab-stats">
+          ${algos.map(([k, lbl]) => `<div class="lab-stat" style="cursor:pointer;${k === algo ? 'border-color:var(--accent);background:var(--accent-soft)' : ''}" data-da="${k}">
+            <span>${lbl}</span><b>${all[k].dist} cylinders</b>
+          </div>`).join('')}
+        </div>
+        <div class="dsa-stage">
+          <svg class="os-disk-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ đường di chuyển đầu đọc ổ đĩa">
+            ${[0, 50, 100, 150, 199].map(c => `<line x1="${xOf(c)}" y1="20" x2="${xOf(c)}" y2="${H - 8}" stroke="rgba(148,163,184,0.2)" stroke-dasharray="3 3"/><text x="${xOf(c)}" y="14" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">${c}</text>`).join('')}
+            <polyline fill="none" stroke="#38bdf8" stroke-width="2.4" points="${pts}"/>
+            ${active.path.map((c, i) => `<circle cx="${xOf(c)}" cy="${28 + i * 16}" r="${i === 0 ? 5 : 4}" fill="${i === 0 ? '#ff6b35' : '#34d399'}"/><text x="${xOf(c) + (c > 175 ? -22 : 8)}" y="${31 + i * 16}" fill="#e2e8f0" font-size="10" font-family="monospace">${c}</text>`).join('')}
+          </svg>
+        </div>
+        <div class="dsa-note"><b>Thứ tự ghé thăm (${algo.toUpperCase()}):</b> ${active.path.join(' → ')} · <b>Tổng quãng đường: ${active.dist} cylinders</b>.</div>`;
+      el.querySelectorAll('[data-dt]').forEach(b => b.onclick = () => { tab = b.dataset.dt; render(); });
+      el.querySelectorAll('[data-da]').forEach(b => b.onclick = () => { algo = b.dataset.da; render(); });
+      el.querySelector('[data-hd]').oninput = e => { head = Number(e.target.value); render(); };
+      el.querySelector('[data-dq]').onchange = e => { queueStr = e.target.value; render(); };
+      el.querySelector('[data-dir]').onclick = () => { dir = -dir; render(); };
+    };
+    render();
+  },
+
+  'os-inode'(el) {
+    let tab = 'link';
+    let origExists = true, hardExists = true, symExists = true;
+    let journalOn = true, crashStep = 0;
+    const render = () => {
+      if (tab === 'journal') {
+        const noJ = [
+          ['1. Ghi Data Block #502', 'Ghi nội dung mới "hello" xuống khối đĩa #502 (chưa có gì trỏ tới).'],
+          ['2. Cập nhật Data Bitmap', 'Đánh dấu bit #502 = 1 (đã dùng). ĐỨT ĐIỆN NGAY ĐÂY → Khối #502 bị rò rỉ (Space Leak), không file nào sở hữu!'],
+          ['3. Cập nhật Inode #108', 'Trỏ Inode.direct[0] = #502 và tăng file size. Nếu ghi bước 3 trước bước 1 mà đứt điện → file đọc ra dữ liệu rác!'],
+        ];
+        const withJ = [
+          ['1. Journal Write (TxBegin + Metadata + Data)', 'Ghi trọn gói giao dịch tuần tự vào vùng Journal (Write-Ahead Log). Nếu đứt điện lúc này → bỏ qua giao dịch dở, đĩa sạch nguyên!'],
+          ['2. Journal Commit (TxEnd)', 'Ghi dấu Commit xác nhận giao dịch đã an toàn trên đĩa.'],
+          ['3. Checkpoint (Ghi về vị trí thật)', 'Ghi Inode + Bitmap về bảng chính. Nếu đứt điện giữa lúc Checkpoint → khi khởi động lại, ext4 chỉ việc Replay Journal trong vài mili-giây!'],
+        ];
+        const list = journalOn ? withJ : noJ;
+        const msg = crashStep === 0
+          ? 'Chọn chế độ Journaling rồi bấm "Giả lập mất điện giữa chừng!" để xem hệ thống tệp xử lý thế nào khi máy khởi động lại.'
+          : journalOn
+            ? '✓ AN TOÀN (ext4 Journaling): Khi bật máy lại, nhân OS đọc Nhật ký WAL — giao dịch chưa có TxEnd sẽ bị bỏ qua, giao dịch đã Commit sẽ được phát lại (Replay) trong ~10 ms mà không cần quét toàn ổ đĩa!'
+            : '✗ HỎNG CẤU TRÚC (Không Journal): Bitmap đánh dấu khối #502 đã dùng nhưng Inode #108 chưa trỏ tới! Phải chạy công cụ fsck quét toàn bộ ổ đĩa hàng triệu Inode mới sửa được (tốn hàng chục phút).';
+        el.innerHTML = `
+          <div class="dsa-top">
+            <div class="dsa-mode-tabs">
+              <button type="button" class="lab-chip" data-it="link">Inode & Hard Link vs Symlink</button>
+              <button type="button" class="lab-chip is-on" data-it="journal">Crash Recovery & Journaling (WAL)</button>
+            </div>
+          </div>
+          <div class="lab-row" style="margin-top:.75rem">
+            <button type="button" class="lab-chip${!journalOn ? ' is-on' : ''}" data-jm="0">Không có Journal (ext2)</button>
+            <button type="button" class="lab-chip${journalOn ? ' is-on' : ''}" data-jm="1">Write-Ahead Journaling (ext4)</button>
+            <button type="button" class="btn" data-crash>${crashStep ? 'Khởi động lại bình thường' : 'Giả lập mất điện ở Bước 2!'}</button>
+          </div>
+          <div class="lab-list">
+            ${list.map(([t, d], i) => `<div class="lab-kv${crashStep && i === 1 ? ' is-win' : ''}"><span><b>${esc(t)}:</b> ${esc(d)}</span><span class="lab-badge ${crashStep && i === 1 ? (journalOn ? 'is-ok' : 'is-err') : ''}">${crashStep && i === 1 ? 'MẤT ĐIỆN!' : `B${i + 1}`}</span></div>`).join('')}
+          </div>
+          <div class="dsa-note ${crashStep ? (journalOn ? 'is-ok' : 'is-err') : ''}">${esc(msg)}</div>`;
+        el.querySelectorAll('[data-it]').forEach(b => b.onclick = () => { tab = b.dataset.it; render(); });
+        el.querySelectorAll('[data-jm]').forEach(b => b.onclick = () => { journalOn = b.dataset.jm === '1'; crashStep = 0; render(); });
+        el.querySelector('[data-crash]').onclick = () => { crashStep = crashStep ? 0 : 1; render(); };
+        return;
+      }
+
+      const nlink = (origExists ? 1 : 0) + (hardExists ? 1 : 0);
+      const dataAlive = nlink > 0;
+      const symWorks = symExists && origExists;
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-mode-tabs">
+            <button type="button" class="lab-chip is-on" data-it="link">Inode & Hard Link vs Symlink</button>
+            <button type="button" class="lab-chip" data-it="journal">Crash Recovery & Journaling (WAL)</button>
+          </div>
+          <button type="button" class="lab-chip" data-ir>Khôi phục tất cả tệp</button>
+        </div>
+        <div class="lab-row" style="margin-top:.75rem">
+          <button type="button" class="btn btn-soft" data-rm="orig" ${!origExists ? 'disabled' : ''}>rm /home/duy/app.js (Xóa bản gốc)</button>
+          <button type="button" class="lab-chip" data-rm="hard" ${!hardExists ? 'disabled' : ''}>rm backup_hard.js (Xóa Hard Link)</button>
+          <button type="button" class="lab-chip" data-rm="sym" ${!symExists ? 'disabled' : ''}>rm shortcut_sym.js (Xóa Symlink)</button>
+        </div>
+        <div class="lab-split">
+          <div class="lab-panel">
+            <h3>Mục thư mục (Directory Entries — chỉ map Tên → Inode)</h3>
+            <div class="lab-list">
+              <div class="lab-kv"><span><code>app.js</code> (Bản gốc) → <b>Inode #108</b></span><span class="lab-badge ${origExists ? 'is-ok' : 'is-err'}">${origExists ? 'Đang tồn tại' : 'Đã unlink'}</span></div>
+              <div class="lab-kv"><span><code>backup_hard.js</code> (<code>ln</code>) → <b>Inode #108</b></span><span class="lab-badge ${hardExists ? 'is-ok' : 'is-err'}">${hardExists ? 'Đọc được ✓' : 'Đã unlink'}</span></div>
+              <div class="lab-kv"><span><code>shortcut_sym.js</code> (<code>ln -s</code>) → Inode #115 ("app.js")</span><span class="lab-badge ${!symExists ? '' : symWorks ? 'is-ok' : 'is-err'}">${!symExists ? 'Đã xóa' : symWorks ? 'Đọc được ✓' : 'LỖI Dangling!'}</span></div>
+            </div>
+          </div>
+          <div class="lab-panel">
+            <h3>Cấu trúc Inode #108 & Khối dữ liệu trên đĩa</h3>
+            <div class="lab-list">
+              <div class="lab-kv"><span><b>Link Count (nlink)</b></span><span class="lab-badge ${dataAlive ? 'is-ok' : 'is-err'}">${nlink} liên kết</span></div>
+              <div class="lab-kv"><span><b>Direct Pointers</b> → Block #502, #503 (8 KB)</span><span class="lab-badge ${dataAlive ? 'is-ok' : 'is-err'}">${dataAlive ? 'Dữ liệu CÒN NGUYÊN' : 'ĐÃ THU HỒI ĐĨA'}</span></div>
+              <div class="lab-kv"><span><b>Single Indirect</b> → Block #910 (trỏ 1.024 khối)</span><span class="lab-badge">4 MB tối đa</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="dsa-note ${!dataAlive ? 'is-warn' : !symWorks && symExists ? 'is-err' : 'is-ok'}">${!dataAlive ? 'Cả hai Hard Link đã bị xóa (nlink = 0) → bây giờ hệ điều hành mới thật sự giải phóng Inode #108 và thu hồi Data Blocks #502, #503!' : !origExists ? 'Chú ý: Bạn vừa xóa app.js, nhưng backup_hard.js VẪN ĐỌC ĐƯỢC dữ liệu (nlink = 1) vì nó trỏ thẳng Inode #108; trong khi shortcut_sym.js bị gãy (Dangling Symlink) vì nó chỉ lưu tên chuỗi "app.js"!' : 'Thử bấm "rm /home/duy/app.js" để xem Hard Link và Symlink phản ứng khác nhau thế nào.'}</div>`;
+      el.querySelectorAll('[data-it]').forEach(b => b.onclick = () => { tab = b.dataset.it; render(); });
+      el.querySelector('[data-ir]').onclick = () => { origExists = true; hardExists = true; symExists = true; render(); };
+      el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+        if (b.dataset.rm === 'orig') origExists = false;
+        if (b.dataset.rm === 'hard') hardExists = false;
+        if (b.dataset.rm === 'sym') symExists = false;
+        render();
+      });
+    };
+    render();
+  },
+
+  'os-io'(el) {
+    let tab = 'mux', conns = 10000, activePct = 5, inc = 'iowait';
+    const INCIDENTS = {
+      cpu: {
+        name: 'CPU bão hòa (Load > Cores)',
+        cmd: '$ uptime && vmstat 1 3\nload average: 18.40, 16.20, 12.10  (máy 4 nhân CPU)\nprocs  ---cpu---\n r  b   us sy id wa\n19  0   94  6  0  0',
+        cause: 'Cột r = 19 (19 tiến trình đang tranh nhau 4 nhân CPU), us = 94% (User Space ngốn CPU), wa = 0%. Không phải nghẽn đĩa mà do thuật toán nóng hoặc vòng lặp vô tận.',
+        fix: 'Dùng top -H / perf top để tìm hàm/luồng ăn CPU, tối ưu thuật toán hoặc scale thêm nhân/máy.',
+      },
+      iowait: {
+        name: 'Nghẽn I/O đĩa (iowait cao)',
+        cmd: '$ vmstat 1 3 && iostat -xz 1\nprocs  ---cpu---\n r  b   us sy id wa\n 1 14    8  4 20 68\nnvme0n1: r/s=4200  await=85.4ms  %util=99.8%',
+        cause: 'Cột b = 14 (14 tiến trình bị Blocked chờ đĩa), wa = 68% và %util ổ đĩa chạm trần 99.8%, await = 85 ms!',
+        fix: 'Dùng iotop tìm tiến trình ghi/đọc nặng, kiểm tra thiếu Index DB gây Full Scan đĩa hoặc tăng RAM cho OS Page Cache.',
+      },
+      oom: {
+        name: 'Thiếu RAM & Thrashing / OOM',
+        cmd: '$ vmstat 1 3 && dmesg | tail -n 2\n---swap---  ---cpu---\n si    so    us sy wa\n18400 22100  15 28 55\nkernel: Out of memory: Killed process 4812 (java) total-vm:9.2GB',
+        cause: 'si/so (Swap-In / Swap-Out) tăng vọt hàng chục nghìn KB/s — máy rơi vào Thrashing rồi Linux OOM Killer buộc phải bắn chết tiến trình Java!',
+        fix: 'Kiểm tra memory leak (heap dump), giới hạn JVM -Xmx / cgroup memory limit cho container, hoặc nâng RAM.',
+      },
+      fd: {
+        name: 'Rò rỉ File Descriptor (EMFILE)',
+        cmd: '$ tail -n 2 /var/log/app.log && ulimit -n\nError: accept4() failed: Too many open files (EMFILE)\n1024\n$ lsof -p 3102 | wc -l  → 1024 (toàn socket CLOSE_WAIT)',
+        cause: 'Tiến trình mở chạm trần ulimit -n = 1024 FD (mỗi TCP socket cũng là 1 File Descriptor), thường do quên đóng socket/file.',
+        fix: 'Sửa code đóng connection trong finally/defer (giải quyết CLOSE_WAIT) và tăng ulimit -n / LimitNOFILE trong systemd.',
+      },
     };
     const render = () => {
-      el.querySelector('[data-fv]').textContent = `${frames} khung`;
-      const f = sim('fifo', frames), l = sim('lru', frames);
-      el.querySelector('[data-out]').innerHTML = `
-        <div class="lab-stat"><span>FIFO — Số lỗi trang (Page Fault)</span><b>${f.faults} lỗi · RAM cuối [${f.ram.join(', ')}]</b></div>
-        <div class="lab-stat"><span>LRU — Số lỗi trang (Page Fault)</span><b>${l.faults} lỗi · RAM cuối [${l.ram.join(', ')}]</b></div>`;
+      if (tab === 'diag') {
+        const cur = INCIDENTS[inc];
+        el.innerHTML = `
+          <div class="dsa-top">
+            <div class="dsa-mode-tabs">
+              <button type="button" class="lab-chip" data-ot="mux">I/O Multiplexing (C10K: Thread vs select vs epoll)</button>
+              <button type="button" class="lab-chip is-on" data-ot="diag">Chẩn đoán Linux (vmstat · iostat · lsof)</button>
+            </div>
+          </div>
+          <div class="lab-presets">${Object.entries(INCIDENTS).map(([k, v]) => `<button type="button" class="lab-chip${k === inc ? ' is-on' : ''}" data-oi="${k}">${esc(v.name)}</button>`).join('')}</div>
+          <pre class="lab-pre" style="margin-top:.75rem">${esc(cur.cmd)}</pre>
+          <div class="dsa-note is-warn"><b>Chẩn đoán nguyên nhân:</b> ${esc(cur.cause)}</div>
+          <div class="dsa-note is-ok"><b>Hướng xử lý chuẩn sản xuất:</b> ${esc(cur.fix)}</div>`;
+        el.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => { tab = b.dataset.ot; render(); });
+        el.querySelectorAll('[data-oi]').forEach(b => b.onclick = () => { inc = b.dataset.oi; render(); });
+        return;
+      }
+
+      const active = Math.max(1, Math.round((conns * activePct) / 100));
+      const threadRamMb = Math.round(conns * 2);
+      const selectOk = conns <= 1024;
+      const pollChecks = conns;
+      const epollChecks = active;
+      const speedup = (pollChecks / epollChecks).toFixed(1);
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-mode-tabs">
+            <button type="button" class="lab-chip is-on" data-ot="mux">I/O Multiplexing (C10K: Thread vs select vs epoll)</button>
+            <button type="button" class="lab-chip" data-ot="diag">Chẩn đoán Linux (vmstat · iostat · lsof)</button>
+          </div>
+        </div>
+        <div class="lab-grid" style="margin-top:.75rem">
+          <label class="lab-field"><span>Tổng kết nối đồng thời (N)</span><input type="range" data-cn min="200" max="50000" step="200" value="${conns}"><b>${conns.toLocaleString('vi-VN')} sockets</b></label>
+          <label class="lab-field"><span>Tỷ lệ socket đang có dữ liệu (K/N)</span><input type="range" data-ap min="1" max="40" value="${activePct}"><b>${activePct}% (${active.toLocaleString('vi-VN')} active)</b></label>
+        </div>
+        <div class="lab-list">
+          <div class="lab-kv">
+            <span><b>1. Blocking (1 Thread / kết nối):</b> Cần ${conns.toLocaleString('vi-VN')} luồng ≈ <b>${(threadRamMb / 1024).toFixed(1)} GB RAM</b> chỉ riêng cho Stack + Context Switch cực nặng</span>
+            <span class="lab-badge ${threadRamMb > 4096 ? 'is-err' : 'is-warn'}">${threadRamMb > 4096 ? 'VỠ RAM / C10K' : 'Tốn RAM'}</span>
+          </div>
+          <div class="lab-kv">
+            <span><b>2. select() / poll() — O(N):</b> Mỗi vòng lặp phải copy &amp; duyệt đủ <b>${pollChecks.toLocaleString('vi-VN')} FD</b> dù chỉ ${active.toLocaleString('vi-VN')} cái có dữ liệu</span>
+            <span class="lab-badge ${!selectOk ? 'is-err' : 'is-warn'}">${!selectOk ? 'select() VƯỢT 1024 FD' : 'Quét O(N)'}</span>
+          </div>
+          <div class="lab-kv is-win">
+            <span><b>3. epoll() / io_uring — O(K active):</b> Nhân OS dùng cây Đỏ-Đen + Ready List → chỉ trả đúng <b>${epollChecks.toLocaleString('vi-VN')} FD đang hoạt động</b> (ít duyệt hơn <b>${speedup}×</b>!)</span>
+            <span class="lab-badge is-ok">Nginx / Node / Redis</span>
+          </div>
+        </div>
+        <div class="dsa-note">Đây là lý do Nginx, Node.js (libuv), Redis và Go runtime dùng <b>epoll</b> (Linux) / <b>kqueue</b> (macOS) thay vì tạo 1 luồng cho mỗi kết nối: chịu hàng chục nghìn kết nối đồng thời với vài chục MB RAM.</div>`;
+      el.querySelectorAll('[data-ot]').forEach(b => b.onclick = () => { tab = b.dataset.ot; render(); });
+      el.querySelector('[data-cn]').oninput = e => { conns = Number(e.target.value); render(); };
+      el.querySelector('[data-ap]').oninput = e => { activePct = Number(e.target.value); render(); };
     };
-    el.querySelector('[data-f]').oninput = e => { frames = Number(e.target.value); render(); };
     render();
   },
 
@@ -1869,6 +2964,779 @@ const LAB_MOUNTS = {
         <div class="dsa-note ${res.cls}">${esc(res.why)}</div>`;
       el.querySelectorAll('[data-ix]').forEach(b => b.onclick = () => { idxId = b.dataset.ix; render(); });
       el.querySelectorAll('[data-iq]').forEach(b => b.onclick = () => { qId = b.dataset.iq; render(); });
+    };
+    render();
+  },
+
+  'db-sql'(el, lab, ctx = {}) {
+    const challenges = lab.challenges ?? [];
+    if (!challenges.length || !ctx.editorHtml || !ctx.wireEditor) {
+      el.innerHTML = `<p class="small">${esc(t('sqlLabEmpty'))}</p>`;
+      return;
+    }
+    const fmtSql = s => String(s ?? '')
+      .replace(/ (?=(FROM|WHERE|JOIN|LEFT JOIN|RIGHT JOIN|GROUP BY|HAVING|ORDER BY|LIMIT|UNION|EXCEPT|INTERSECT|VALUES|SET|ON CONFLICT|DO UPDATE|BEGIN|END)\b)/g, '\n')
+      .replace(/; /g, ';\n')
+      .replace(/\n(LEFT|RIGHT)\n/g, '\n$1 ');
+
+    let mode = 'code';
+    let cur = Math.max(0, challenges.findIndex((_, i) => !ctx.isDone?.(i)));
+    const doneCount = () => challenges.reduce((n, _, i) => n + (ctx.isDone?.(i) ? 1 : 0), 0);
+
+    const render = () => {
+      const done = doneCount();
+      const topHtml = `<div class="dsa-top sql-lab-top">
+        <div class="dsa-mode-tabs">
+          <button type="button" class="lab-chip${mode === 'code' ? ' is-on' : ''}" data-sm="code">${esc(t('sqlLabCodeTab', { done, total: challenges.length }))}</button>
+          ${lab.sim && LAB_MOUNTS[lab.sim] ? `<button type="button" class="lab-chip${mode === 'sim' ? ' is-on' : ''}" data-sm="sim">${esc(t('sqlLabSimTab'))}</button>` : ''}
+        </div>
+        <span class="dsa-chal-badge" data-sql-prog>${esc(t('sqlLabProgress', { done, total: challenges.length }))}</span>
+      </div>`;
+
+      if (mode === 'sim' && lab.sim && LAB_MOUNTS[lab.sim]) {
+        el.innerHTML = `${topHtml}<div class="sql-lab-sim" data-sql-sim></div>`;
+        el.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { mode = b.dataset.sm; render(); });
+        LAB_MOUNTS[lab.sim](el.querySelector('[data-sql-sim]'), lab, ctx);
+        return;
+      }
+
+      const c = challenges[cur];
+      const passed = !!ctx.isDone?.(cur);
+      const savedCode = ctx.getCode?.(cur);
+      const lvlCls = c.level === 'Nâng cao' ? 'is-err' : c.level === 'Trung bình' ? 'is-warn' : 'is-ok';
+
+      el.innerHTML = `${topHtml}
+        <div class="lab-presets sql-lab-picks" role="tablist" aria-label="${esc(t('sqlLabPickAria'))}">
+          ${challenges.map((ch, i) => {
+            const ok = !!ctx.isDone?.(i);
+            return `<button type="button" role="tab" aria-selected="${i === cur}" class="lab-chip${i === cur ? ' is-on' : ''}${ok ? ' is-pass' : ''}" data-sc="${i}">
+              ${ok ? '✓ ' : ''}${i + 1}. ${esc(ch.title)}
+            </button>`;
+          }).join('')}
+        </div>
+        <div class="sql-lab-card${passed ? ' is-done' : ''}" data-sql-card>
+          <div class="sql-lab-head">
+            <div class="sql-lab-meta">
+              <span class="lab-badge ${lvlCls}">${esc(c.level ?? 'Cơ bản')}</span>
+              <h3>${esc(c.title)}</h3>
+            </div>
+            <span class="task-badge" data-sql-badge>${esc(passed ? t('passedBadge') : t('pendingBadge'))}</span>
+          </div>
+          <p class="sql-lab-ask">${c.ask}</p>
+          ${c.extraTables?.length ? `<details class="sql-extra-tbls" open><summary>${esc(t('sqlLabExtraTables'))}</summary><div class="sql-extra-grid">${c.extraTables.map(tb => `<figure><figcaption>${esc(tb.name)}</figcaption>${ctx.tableHtml(tb)}</figure>`).join('')}</div></details>` : ''}
+          <div class="sql-lab-ed" data-sql-ed>${ctx.editorHtml({ code: savedCode ?? c.start, lang: 'SQL', task: true })}</div>
+          <div class="sql-lab-help">
+            <details><summary>${esc(t('hint'))}</summary><p>${c.hint}</p></details>
+            <details><summary>${esc(t('showSolution'))}</summary><pre class="answer-code">${esc(fmtSql(c.answer))}</pre></details>
+          </div>
+        </div>`;
+
+      el.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { mode = b.dataset.sm; render(); });
+      el.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { cur = Number(b.dataset.sc); render(); });
+
+      const edHost = el.querySelector('[data-sql-ed]');
+      ctx.wireEditor(edHost, {
+        start: c.start,
+        lang: 'py',
+        schema: `${ctx.schema ?? ''}\n${c.schema ?? ''}`,
+        task: { answer: c.answer, probe: c.probe },
+        keep: code => ctx.keep?.(cur, code),
+        pass: () => {
+          ctx.pass?.(cur);
+          const card = el.querySelector('[data-sql-card]');
+          const badge = el.querySelector('[data-sql-badge]');
+          const prog = el.querySelector('[data-sql-prog]');
+          const chip = el.querySelector(`[data-sc="${cur}"]`);
+          const codeTab = el.querySelector('[data-sm="code"]');
+          const nowDone = doneCount();
+          if (card) card.classList.add('is-done');
+          if (badge) badge.textContent = t('passedBadge');
+          if (prog) prog.textContent = t('sqlLabProgress', { done: nowDone, total: challenges.length });
+          if (codeTab) codeTab.textContent = t('sqlLabCodeTab', { done: nowDone, total: challenges.length });
+          if (chip) {
+            chip.classList.add('is-pass');
+            if (!chip.textContent.trim().startsWith('✓')) chip.textContent = `✓ ${cur + 1}. ${c.title}`;
+          }
+        },
+      });
+    };
+    render();
+  },
+
+  'dp-solid'(el) {
+    const CASES = {
+      S: {
+        name: 'S — SRP (Đơn trách nhiệm)',
+        req: 'Yêu cầu mới: đổi định dạng email xác nhận đơn hàng sang HTML kèm mã QR.',
+        badTitle: 'Vi phạm SRP — Lớp "Thần thánh" ôm 3 việc',
+        badCode: `class DonHang:\n    def tinh_tong(self): ...\n    def luu_database(self): ...\n    # Sửa Email buộc phải mở lớp DonHang!\n    def gui_email(self): ...`,
+        badImpact: 'Sửa template Email buộc phải chạm vào file DonHang lõi → nguy cơ phá vỡ logic tính tiền & phải chạy lại toàn bộ regression test thanh toán.',
+        goodTitle: 'Chuẩn SRP — Tách 3 lớp độc lập',
+        goodCode: `class DonHang:      # 1. Tính tiền\nclass KhoDonHang:   # 2. Lưu / đọc DB\nclass DichVuEmail:  # 3. Gửi Email\n# Đổi HTML Email → chỉ sửa DichVuEmail!`,
+        goodImpact: 'Chỉ chỉnh sửa DichVuEmail. Lớp DonHang và KhoDonHang giữ nguyên 0 dòng thay đổi.',
+        coupling: 'Rất thấp (1 lý do đổi)',
+        touched: '0 lớp lõi bị đụng',
+        gof: 'Facade, Strategy, Command',
+      },
+      O: {
+        name: 'O — OCP (Đóng / Mở)',
+        req: 'Yêu cầu mới: thêm hạng khách hàng "Đại lý sỉ" (giảm 30%) cho dịp khuyến mãi.',
+        badTitle: 'Vi phạm OCP — Rừng if / elif cứng',
+        badCode: `def tinh_tien(gia, loai):\n    if loai == "thuong": return gia\n    elif loai == "vip":  return gia * 0.8\n    # Phải sửa hàm cũ mỗi lần thêm hạng!\n    elif loai == "si":   return gia * 0.7`,
+        badImpact: 'Mỗi khi thêm mã giảm giá mới phải mở lại hàm tinh_tien ở hàng chục nơi; rất dễ gõ sai nhánh hoặc làm gãy nhánh cũ.',
+        goodTitle: 'Chuẩn OCP — Mở rộng bằng lớp mới',
+        goodCode: `class ChietKhauSi:\n    def ap_dung(self, gia):\n        return gia * 0.7\n\n# ĐÓNG hoàn toàn — không sửa 1 ký tự!\ndef tinh_tien(gia, chiet_khau):\n    return chiet_khau.ap_dung(gia)`,
+        goodImpact: 'Thêm lớp ChietKhauSi mới tinh, không sửa bất kỳ dòng code nào đã chạy ổn định trên production.',
+        coupling: 'Đa hình lỏng (Polymorphic)',
+        touched: '0 dòng hàm cũ bị sửa',
+        gof: 'Strategy, Decorator, Factory',
+      },
+      L: {
+        name: 'L — LSP (Thay thế Liskov)',
+        req: 'Yêu cầu mới: đưa ChimCanhCut vào danh sách chim cần di chuyển của game.',
+        badTitle: 'Vi phạm LSP — Lớp con làm vỡ hợp đồng cha',
+        badCode: `class Chim:\n    def bay(self): return "Đang bay"\n\nclass ChimCanhCut(Chim):\n    def bay(self):\n        raise NotImplementedError("Kẹt!")`,
+        badImpact: 'Vòng lặp for c in ds_chim: c.bay() sập ngay ở runtime khi gặp ChimCanhCut — lớp con không thay thế được lớp cha!',
+        goodTitle: 'Chuẩn LSP — Phân tách hành vi đúng bản chất',
+        goodCode: `class Chim: pass\n\nclass ChimBietBay(Chim):\n    def bay(self): return "Đang bay"\n\nclass ChimCanhCut(Chim):\n    def boi(self): return "Đang bơi"`,
+        goodImpact: 'Hàm cho_bay(chim: ChimBietBay) không bao giờ gặp ngoại lệ bất ngờ; mọi lớp con tuân thủ 100% hợp đồng.',
+        coupling: 'Hợp đồng chặt (Safe subtype)',
+        touched: '0 ngoại lệ bất ngờ',
+        gof: 'Template Method, Proxy',
+      },
+      I: {
+        name: 'I — ISP (Phân tách giao diện)',
+        req: 'Yêu cầu mới: thêm dòng Máy in hóa đơn nhiệt chỉ in văn bản, không có scan/fax.',
+        badTitle: 'Vi phạm ISP — 1 giao diện "béo" ép cài thừa',
+        badCode: `class MayDaNang:\n    def in_an(self): ...\n    def quet_scan(self): ...\n    def gui_fax(self): ...\n\n# Bị ép cài 2 hàm rỗng vô nghĩa!\nclass MayInHoaDon(MayDaNang): ...`,
+        badImpact: 'Lớp nhỏ bị buộc phụ thuộc vào các hàm không dùng tới; mỗi lần đổi chữ ký gui_fax() phải biên dịch lại cả máy in hóa đơn.',
+        goodTitle: 'Chuẩn ISP — Giao diện nhỏ theo năng lực',
+        goodCode: `class CoTheIn:   def in_an(self): ...\nclass CoTheScan: def quet_scan(self): ...\n\n# Chỉ nhận đúng năng lực thật của nó!\nclass MayInHoaDon(CoTheIn): ...`,
+        goodImpact: 'Mỗi lớp chỉ cài đặt đúng khả năng thật của nó; giao diện gọn, dễ mock khi viết unit test.',
+        coupling: 'Phụ thuộc tối thiểu',
+        touched: '0 hàm rỗng/thừa',
+        gof: 'Adapter, Bridge, Decorator',
+      },
+      D: {
+        name: 'D — DIP (Đảo ngược phụ thuộc)',
+        req: 'Yêu cầu mới: chạy Unit Test cho DichVuThongBao mà không gửi Email thật tốn tiền.',
+        badTitle: 'Vi phạm DIP — Khởi tạo chi tiết cứng bên trong',
+        badCode: `class DichVuThongBao:\n    def __init__(self):\n        # Dính chặt SMTP thật!\n        self.kenh = SmtpEmailThat()\n    def bao_don(self, ma):\n        return self.kenh.gui(ma)`,
+        badImpact: 'Không thể chạy unit test offline, cũng không thể đổi sang SMS/Zalo mà không sửa ruột lớp DichVuThongBao.',
+        goodTitle: 'Chuẩn DIP — Tiêm trừu tượng (DI)',
+        goodCode: `class DichVuThongBao:\n    def __init__(self, kenh):\n        self.kenh = kenh  # Tiêm từ ngoài\n\n# Test: DichVuThongBao(FakeKenh())\n# Prod: DichVuThongBao(KenhSms())`,
+        goodImpact: 'Unit test chạy trong 1 ms bằng FakeKenh, đổi Email ↔ SMS ↔ Slack chỉ trong 1 dòng cấu hình.',
+        coupling: 'Tiêm phụ thuộc (DI)',
+        touched: '100% test cô lập',
+        gof: 'Abstract Factory, Strategy, Observer',
+      },
+    };
+    let cur = 'S', simChange = false;
+    const render = () => {
+      const c = CASES[cur];
+      el.innerHTML = `
+        <div class="dsa-top">
+          <div class="dsa-mode-tabs">${Object.entries(CASES).map(([k, v]) => `<button type="button" class="lab-chip${k === cur ? ' is-on' : ''}" data-sk="${k}">${esc(v.name)}</button>`).join('')}</div>
+          <button type="button" class="btn${simChange ? ' btn-soft' : ''}" data-srun>${simChange ? 'Ẩn mô phỏng đổi yêu cầu' : 'Thử bơm yêu cầu mới ▶'}</button>
+        </div>
+        <div class="dsa-note is-warn" style="margin-top:.75rem"><b>Kịch bản thực chiến:</b> ${esc(c.req)}</div>
+        <div class="lab-split">
+          <div class="lab-panel">
+            <h3>✗ ${esc(c.badTitle)}</h3>
+            <pre class="lab-pre">${esc(c.badCode)}</pre>
+            ${simChange ? `<div class="dsa-note is-err" style="margin-top:.65rem"><b>Hậu quả khi đổi yêu cầu:</b> ${esc(c.badImpact)}</div>` : ''}
+          </div>
+          <div class="lab-panel">
+            <h3>✓ ${esc(c.goodTitle)}</h3>
+            <pre class="lab-pre">${esc(c.goodCode)}</pre>
+            ${simChange ? `<div class="dsa-note is-ok" style="margin-top:.65rem"><b>Kết quả chuẩn SOLID:</b> ${esc(c.goodImpact)}</div>` : ''}
+          </div>
+        </div>
+        <div class="lab-stats">
+          <div class="lab-stat"><span>Mức khớp nối</span><b>${esc(c.coupling)}</b></div>
+          <div class="lab-stat"><span>Tác động mã cũ</span><b>${esc(c.touched)}</b></div>
+          <div class="lab-stat"><span>Mẫu GoF liên quan</span><b>${esc(c.gof)}</b></div>
+        </div>`;
+      el.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { cur = b.dataset.sk; simChange = false; render(); });
+      el.querySelector('[data-srun]').onclick = () => { simChange = !simChange; render(); };
+    };
+    render();
+  },
+
+  'dp-creational'(el, lab = {}) {
+    let tab = ['singleton', 'prototype', 'factory', 'builder'].includes(lab.focus) ? lab.focus : 'singleton';
+    // Singleton state
+    let singMode = true, singCalls = [{ who: 'AppInit', addr: '0x7f1a4c08', env: 'prod' }], singEnv = 'prod';
+    // Prototype state
+    let deepClone = true, origTags = ['ĐK1: Thanh toán', 'ĐK2: Bảo hành'], copyTags = ['ĐK1: Thanh toán', 'ĐK2: Bảo hành'];
+    // Factory state
+    let factKind = 'method', transport = 'road', km = 15, uiTheme = 'light';
+    // Builder state
+    let bMethod = 'POST', bAuth = true, bJson = true, bTimeout = 5, bUrl = '/api/orders';
+
+    const tabsHtml = () => `
+      <div class="dsa-top">
+        <div class="dsa-mode-tabs">
+          <button type="button" class="lab-chip${tab === 'singleton' ? ' is-on' : ''}" data-ct="singleton">Singleton</button>
+          <button type="button" class="lab-chip${tab === 'prototype' ? ' is-on' : ''}" data-ct="prototype">Prototype (Clone)</button>
+          <button type="button" class="lab-chip${tab === 'factory' ? ' is-on' : ''}" data-ct="factory">Factory Method & Abstract</button>
+          <button type="button" class="lab-chip${tab === 'builder' ? ' is-on' : ''}" data-ct="builder">Fluent Builder</button>
+        </div>
+      </div>`;
+
+    const render = () => {
+      if (tab === 'singleton') {
+        const addrs = new Set(singCalls.map(x => x.addr));
+        el.innerHTML = `${tabsHtml()}
+          <div class="lab-row" style="margin-top:.75rem">
+            <button type="button" class="lab-chip${singMode ? ' is-on' : ''}" data-sm="1">Bật Singleton (__new__)</button>
+            <button type="button" class="lab-chip${!singMode ? ' is-on' : ''}" data-sm="0">Tắt Singleton (tạo mới mỗi lần)</button>
+            <button type="button" class="btn" data-scall>+ Gọi KhoCauHinh()</button>
+            <button type="button" class="lab-chip" data-senv>Đổi env → ${singEnv === 'prod' ? 'staging' : 'prod'}</button>
+            <button type="button" class="lab-chip" data-srst>Đặt lại</button>
+          </div>
+          <div class="lab-list" style="margin-top:.75rem">
+            ${singCalls.map((c, i) => `<div class="lab-kv"><span><b>Caller #${i + 1} (${esc(c.who)})</b> → <code>id() = ${esc(c.addr)}</code> · <code>env="${esc(c.env)}"</code></span><span class="lab-badge ${c.addr === singCalls[0].addr ? 'is-ok' : 'is-warn'}">${c.addr === singCalls[0].addr ? 'c is a == True' : 'Bản thể riêng'}</span></div>`).join('')}
+          </div>
+          <div class="lab-stats">
+            <div class="lab-stat"><span>Số lần gọi</span><b>${singCalls.length}</b></div>
+            <div class="lab-stat"><span>Số đối tượng thật trong RAM</span><b>${addrs.size}</b></div>
+            <div class="lab-stat"><span>Đồng bộ cấu hình</span><b>${addrs.size === 1 ? '100% đồng nhất ✓' : 'Lệch trạng thái ✗'}</b></div>
+          </div>`;
+        el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { tab = b.dataset.ct; render(); });
+        el.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => {
+          singMode = b.dataset.sm === '1';
+          singCalls = [{ who: 'AppInit', addr: '0x7f1a4c08', env: singEnv }];
+          render();
+        });
+        el.querySelector('[data-scall]').onclick = () => {
+          const names = ['AuthService', 'OrderWorker', 'CacheClient', 'MetricLogger', 'ApiRouter'];
+          const who = names[singCalls.length % names.length];
+          const addr = singMode ? '0x7f1a4c08' : `0x7f1a${(0x4c08 + singCalls.length * 0x18).toString(16)}`;
+          singCalls.push({ who, addr, env: singMode ? singEnv : 'prod' });
+          render();
+        };
+        el.querySelector('[data-senv]').onclick = () => {
+          singEnv = singEnv === 'prod' ? 'staging' : 'prod';
+          if (singMode) singCalls.forEach(c => { c.env = singEnv; });
+          else singCalls[singCalls.length - 1].env = singEnv;
+          render();
+        };
+        el.querySelector('[data-srst]').onclick = () => { singEnv = 'prod'; singCalls = [{ who: 'AppInit', addr: '0x7f1a4c08', env: 'prod' }]; render(); };
+        return;
+      }
+
+      if (tab === 'prototype') {
+        const corrupted = !deepClone && origTags.length > 2;
+        el.innerHTML = `${tabsHtml()}
+          <div class="lab-row" style="margin-top:.75rem">
+            <button type="button" class="lab-chip${deepClone ? ' is-on' : ''}" data-pm="1">Deep Clone (copy.deepcopy)</button>
+            <button type="button" class="lab-chip${!deepClone ? ' is-on' : ''}" data-pm="0">Shallow Copy (chỉ chép tham chiếu list)</button>
+            <button type="button" class="btn" data-padd>+ Thêm "ĐK3: Phạt trễ" vào bản sao</button>
+            <button type="button" class="lab-chip" data-prst>Khôi phục</button>
+          </div>
+          <div class="lab-split">
+            <div class="lab-panel">
+              <h3>Bản gốc: goc (MauHopDong)</h3>
+              <pre class="lab-pre">goc.dieu_khoan = ${esc(JSON.stringify(origTags, null, 2))}</pre>
+            </div>
+            <div class="lab-panel">
+              <h3>Bản nhân bản: sao = goc.nhan_ban()</h3>
+              <pre class="lab-pre">sao.dieu_khoan = ${esc(JSON.stringify(copyTags, null, 2))}</pre>
+            </div>
+          </div>
+          <div class="dsa-note ${corrupted ? 'is-err' : 'is-ok'}">${corrupted ? '✗ LỖI SHALLOW COPY: Vì sao.dieu_khoan và goc.dieu_khoan trỏ cùng 1 mảng trong RAM, sửa bản sao đã làm hỏng luôn mẫu hợp đồng gốc!' : deepClone ? '✓ AN TOÀN (DEEP CLONE): sao is not goc và sao.dieu_khoan is not goc.dieu_khoan — thoải mái tùy biến bản sao mà mẫu gốc còn nguyên vẹn.' : 'Bấm "+ Thêm ĐK3" để thấy hậu quả khi quên deepcopy danh sách lồng bên trong.'}</div>`;
+        el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { tab = b.dataset.ct; render(); });
+        el.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => {
+          deepClone = b.dataset.pm === '1';
+          origTags = ['ĐK1: Thanh toán', 'ĐK2: Bảo hành'];
+          copyTags = [...origTags];
+          render();
+        });
+        el.querySelector('[data-padd]').onclick = () => {
+          const item = `ĐK${copyTags.length + 1}: Điều khoản phụ`;
+          copyTags = [...copyTags, item];
+          if (!deepClone) origTags = [...copyTags];
+          render();
+        };
+        el.querySelector('[data-prst]').onclick = () => { origTags = ['ĐK1: Thanh toán', 'ĐK2: Bảo hành']; copyTags = [...origTags]; render(); };
+        return;
+      }
+
+      if (tab === 'factory') {
+        const RATES = {
+          road: { creator: 'VanChuyenBo', product: 'XeTai', rate: 10, note: 'Đường bộ · 10k/km · linh hoạt nội thành' },
+          sea: { creator: 'VanChuyenBien', product: 'TauThuy', rate: 6, note: 'Đường biển · 6k/km · container trọng tải lớn' },
+          air: { creator: 'VanChuyenBay', product: 'Drone', rate: 25, note: 'Đường bay · 25k/km · giao hỏa tốc (mở rộng không sửa lớp cha!)' },
+        };
+        const r = RATES[transport];
+        const family = uiTheme === 'light'
+          ? { factory: 'NhaMaySang', btn: 'NutSang (#ffffff / #0f172a)', inp: 'ONhapSang (viền xám nhạt)', dlg: 'HopThoaiSang (nền trắng)' }
+          : { factory: 'NhaMayToi', btn: 'NutToi (#111827 / #f8fafc)', inp: 'ONhapToi (viền slate-700)', dlg: 'HopThoaiToi (nền đen sâu)' };
+        el.innerHTML = `${tabsHtml()}
+          <div class="lab-row" style="margin-top:.75rem">
+            <button type="button" class="lab-chip${factKind === 'method' ? ' is-on' : ''}" data-fk="method">Factory Method (1 sản phẩm)</button>
+            <button type="button" class="lab-chip${factKind === 'abstract' ? ' is-on' : ''}" data-fk="abstract">Abstract Factory (Cả họ sản phẩm đồng bộ)</button>
+          </div>
+          ${factKind === 'method' ? `
+            <div class="lab-presets">${Object.entries(RATES).map(([k, v]) => `<button type="button" class="lab-chip${k === transport ? ' is-on' : ''}" data-tr="${k}">${esc(v.creator)} → ${esc(v.product)}</button>`).join('')}</div>
+            <div class="lab-row" style="margin-top:.75rem">
+              <label class="lab-field"><span>Quãng đường: <b>${km} km</b></span><input type="range" min="5" max="100" step="5" value="${km}" data-km></label>
+            </div>
+            <div class="lab-list" style="margin-top:.75rem">
+              <div class="lab-kv"><span>1. Client gọi <code>dv.tinh_cuoc(${km})</code> (chỉ biết lớp cha <code>BoVanChuyen</code>)</span><span class="lab-badge">0 từ khóa XeTai/TauThuy</span></div>
+              <div class="lab-kv"><span>2. Lớp con <b>${esc(r.creator)}</b> ghi đè <code>tao_phuong_tien()</code> → trả <b>${esc(r.product)}()</b></span><span class="lab-badge is-ok">Đa hình</span></div>
+              <div class="lab-kv"><span>3. Thực thi <code>${esc(r.product)}.chi_phi(${km})</code> → <b>${km * r.rate}k VND</b> (${esc(r.note)})</span><span class="lab-badge is-ok">${km * r.rate}k</span></div>
+            </div>
+          ` : `
+            <div class="lab-presets">
+              <button type="button" class="lab-chip${uiTheme === 'light' ? ' is-on' : ''}" data-ut="light">NhaMaySang() — Tông Sáng</button>
+              <button type="button" class="lab-chip${uiTheme === 'dark' ? ' is-on' : ''}" data-ut="dark">NhaMayToi() — Tông Tối</button>
+            </div>
+            <div class="lab-list" style="margin-top:.75rem">
+              <div class="lab-kv"><span>Nhà máy đang tiêm vào <code>ve_form(nha_may)</code></span><span class="lab-badge is-ok">${esc(family.factory)}</span></div>
+              <div class="lab-kv"><span><code>nha_may.tao_nut()</code></span><code>${esc(family.btn)}</code></div>
+              <div class="lab-kv"><span><code>nha_may.tao_o_nhap()</code></span><code>${esc(family.inp)}</code></div>
+              <div class="lab-kv"><span><code>nha_may.tao_hop_thoai()</code></span><code>${esc(family.dlg)}</code></div>
+            </div>
+            <div class="dsa-note is-ok">✓ Đảm bảo nhất quán họ sản phẩm: không bao giờ xảy ra lỗi trộn NutSang với HopThoaiToi.</div>
+          `}`;
+        el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { tab = b.dataset.ct; render(); });
+        el.querySelectorAll('[data-fk]').forEach(b => b.onclick = () => { factKind = b.dataset.fk; render(); });
+        el.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { transport = b.dataset.tr; render(); });
+        el.querySelectorAll('[data-ut]').forEach(b => b.onclick = () => { uiTheme = b.dataset.ut; render(); });
+        const kmEl = el.querySelector('[data-km]');
+        if (kmEl) kmEl.oninput = () => { km = Number(kmEl.value); render(); };
+        return;
+      }
+
+      // Builder tab
+      const chain = [
+        `HttpRequestBuilder("${bUrl}")`,
+        `  .method("${bMethod}")`,
+        bAuth ? `  .header("Authorization", "Bearer tok_9x")` : null,
+        bJson ? `  .header("Content-Type", "application/json")` : null,
+        `  .timeout(${bTimeout})`,
+        `  .build()`,
+      ].filter(Boolean).join('\n');
+      const headers = {};
+      if (bAuth) headers.Authorization = 'Bearer tok_9x';
+      if (bJson) headers['Content-Type'] = 'application/json';
+      const valid = bUrl.trim().length > 0;
+      const built = valid ? JSON.stringify({ url: bUrl, method: bMethod, headers, timeout: bTimeout }, null, 2) : 'ValueError("URL không được để trống khi gọi .build()!")';
+      el.innerHTML = `${tabsHtml()}
+        <div class="lab-row" style="margin-top:.75rem">
+          <button type="button" class="lab-chip${bMethod === 'GET' ? ' is-on' : ''}" data-bm="GET">.method("GET")</button>
+          <button type="button" class="lab-chip${bMethod === 'POST' ? ' is-on' : ''}" data-bm="POST">.method("POST")</button>
+          <button type="button" class="lab-chip${bAuth ? ' is-on' : ''}" data-ba>.header("Auth")</button>
+          <button type="button" class="lab-chip${bJson ? ' is-on' : ''}" data-bj>.header("JSON")</button>
+          <button type="button" class="lab-chip${bUrl ? '' : ' is-on'}" data-burl>${bUrl ? 'Thử xóa URL (test Validate)' : 'Khôi phục URL "/api/orders"'}</button>
+          <label class="lab-field"><span>Timeout: <b>${bTimeout}s</b></span><input type="range" min="1" max="30" value="${bTimeout}" data-bto></label>
+        </div>
+        <div class="lab-split">
+          <div class="lab-panel">
+            <h3>Chuỗi gọi Fluent Interface (return self)</h3>
+            <pre class="lab-pre">${esc(chain)}</pre>
+          </div>
+          <div class="lab-panel">
+            <h3>Kết quả sau .build()</h3>
+            <pre class="lab-pre">${esc(built)}</pre>
+          </div>
+        </div>
+        <div class="dsa-note ${valid ? 'is-ok' : 'is-err'}">${valid ? '✓ Đọc tự nhiên như câu văn — không còn nhầm thứ tự 8 tham số trong hàm khởi tạo.' : '✗ Điểm mạnh của Builder: kiểm tra mọi ràng buộc bắt buộc tại đúng 1 cửa .build() trước khi trả đối tượng ra ngoài.'}</div>`;
+      el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => { tab = b.dataset.ct; render(); });
+      el.querySelectorAll('[data-bm]').forEach(b => b.onclick = () => { bMethod = b.dataset.bm; render(); });
+      el.querySelector('[data-ba]').onclick = () => { bAuth = !bAuth; render(); };
+      el.querySelector('[data-bj]').onclick = () => { bJson = !bJson; render(); };
+      el.querySelector('[data-burl]').onclick = () => { bUrl = bUrl ? '' : '/api/orders'; render(); };
+      el.querySelector('[data-bto]').oninput = e => { bTimeout = Number(e.target.value); render(); };
+    };
+    render();
+  },
+
+  'dp-structural'(el, lab = {}) {
+    let tab = ['adapter', 'decorator', 'proxy', 'composite'].includes(lab.focus) ? lab.focus : 'adapter';
+    // Adapter/Facade
+    let afSub = 'adapter', vnd = 50000, inStock = true;
+    // Decorator
+    let decLayers = ['sua', 'tranchau'];
+    // Proxy/Flyweight
+    let pfSub = 'proxy', role = 'admin', cache = {}, dbReads = 0, hits = 0, pLog = [], treeCount = 50000;
+    // Composite/Bridge
+    let cbSub = 'composite', extraFiles = 0, bridgeR = 3, bridgeD = 4;
+
+    const tabsHtml = () => `
+      <div class="dsa-top">
+        <div class="dsa-mode-tabs">
+          <button type="button" class="lab-chip${tab === 'adapter' ? ' is-on' : ''}" data-st="adapter">Adapter & Facade</button>
+          <button type="button" class="lab-chip${tab === 'decorator' ? ' is-on' : ''}" data-st="decorator">Decorator (Bọc chồng)</button>
+          <button type="button" class="lab-chip${tab === 'proxy' ? ' is-on' : ''}" data-st="proxy">Proxy & Flyweight</button>
+          <button type="button" class="lab-chip${tab === 'composite' ? ' is-on' : ''}" data-st="composite">Composite & Bridge</button>
+        </div>
+      </div>`;
+
+    const render = () => {
+      if (tab === 'adapter') {
+        const steps = inStock
+          ? [['1. Kho.con_hang("Sách")', 'True — còn 12 cuốn', 'is-ok'], ['2. Kho.tru_kho("Sách")', 'Còn 11 cuốn', 'is-ok'], ['3. ThanhToan.thu(90000)', 'Giao dịch thành công', 'is-ok'], ['4. GiaoVan.tao_don("Sách")', 'Mã vận đơn #GHN-882', 'is-ok']]
+          : [['1. Kho.con_hang("Sách")', 'False — Hết hàng!', 'is-err'], ['2–4. Các bước sau', 'Dừng sớm an toàn, không trừ tiền khách', 'is-warn']];
+        el.innerHTML = `${tabsHtml()}
+          <div class="lab-row" style="margin-top:.75rem">
+            <button type="button" class="lab-chip${afSub === 'adapter' ? ' is-on' : ''}" data-afs="adapter">Adapter (Khớp giao diện cũ)</button>
+            <button type="button" class="lab-chip${afSub === 'facade' ? ' is-on' : ''}" data-afs="facade">Facade (1 nút che 4 hệ thống con)</button>
+          </div>
+          ${afSub === 'adapter' ? `
+            <div class="lab-presets">${[50000, 125000, 500000].map(v => `<button type="button" class="lab-chip${v === vnd ? ' is-on' : ''}" data-vnd="${v}">thanh_toan(${v.toLocaleString('vi-VN')}đ)</button>`).join('')}</div>
+            <div class="lab-list" style="margin-top:.75rem">
+              <div class="lab-kv"><span><b>1. Client (code mới)</b> gọi giao diện chuẩn <code>cong.thanh_toan(${vnd})</code></span><span class="lab-badge">Đơn vị: VND</span></div>
+              <div class="lab-kv"><span><b>2. BoChuyenDoiCong (Adapter)</b> đổi đơn vị <code>${vnd} × 100 = ${vnd * 100} xu</code></span><span class="lab-badge is-ok">Chuyển đổi</span></div>
+              <div class="lab-kv"><span><b>3. CongCu (SDK cũ bất biến)</b> thực thi <code>pay_cents(${vnd * 100})</code> → <code>"PAID:${vnd * 100}"</code></span><span class="lab-badge is-ok">Khớp 100%</span></div>
+            </div>
+          ` : `
+            <div class="lab-row" style="margin-top:.75rem">
+              <button type="button" class="lab-chip${inStock ? ' is-on' : ''}" data-stk="1">Kho còn hàng</button>
+              <button type="button" class="lab-chip${!inStock ? ' is-on' : ''}" data-stk="0">Kho hết hàng</button>
+            </div>
+            <pre class="lab-pre" style="margin-top:.65rem"># Client chỉ cần gọi 1 dòng duy nhất:\nket_qua = CuaHangFacade(kho, thanh_toan, giao_van).mua("Sách", 90000)  # → ${inStock ? 'True' : 'False'}</pre>
+            <div class="lab-list" style="margin-top:.65rem">${steps.map(([k, v, cls]) => `<div class="lab-kv"><span><b>${esc(k)}</b></span><span class="lab-badge ${cls}">${esc(v)}</span></div>`).join('')}</div>
+          `}`;
+        el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { tab = b.dataset.st; render(); });
+        el.querySelectorAll('[data-afs]').forEach(b => b.onclick = () => { afSub = b.dataset.afs; render(); });
+        el.querySelectorAll('[data-vnd]').forEach(b => b.onclick = () => { vnd = Number(b.dataset.vnd); render(); });
+        el.querySelectorAll('[data-stk]').forEach(b => b.onclick = () => { inStock = b.dataset.stk === '1'; render(); });
+        return;
+      }
+
+      if (tab === 'decorator') {
+        const TOPS = {
+          sua: { cls: 'ThemSua', label: 'sữa', cost: 5000 },
+          tranchau: { cls: 'ThemTranChau', label: 'trân châu', cost: 7000 },
+          kem: { cls: 'ThemKemPhoMai', label: 'kem phô mai', cost: 10000 },
+        };
+        let expr = 'DoUong("Trà đen", 20000)';
+        let total = 20000;
+        let desc = 'Trà đen';
+        for (const k of decLayers) {
+          const t = TOPS[k];
+          expr = `${t.cls}(${expr})`;
+          total += t.cost;
+          desc += `, ${t.label}`;
+        }
+        el.innerHTML = `${tabsHtml()}
+          <div class="lab-row" style="margin-top:.75rem">
+            ${Object.entries(TOPS).map(([k, v]) => `<button type="button" class="lab-chip" data-dadd="${k}">+ Bọc ${esc(v.cls)} (+${v.cost / 1000}k)</button>`).join('')}
+            <button type="button" class="lab-chip" data-dpop ${!decLayers.length ? 'disabled' : ''}>Gỡ lớp ngoài cùng</button>
+            <button type="button" class="lab-chip" data-drst>Về ly gốc</button>
+          </div>
+          <pre class="lab-pre" style="margin-top:.75rem">ly = ${esc(expr)}\nprint(ly.mo_ta())  # "${esc(desc)}"\nprint(ly.gia())    # ${total.toLocaleString('vi-VN')} VND</pre>
+          <div class="lab-stats">
+            <div class="lab-stat"><span>Số lớp bọc đang xếp</span><b>${decLayers.length} lớp</b></div>
+            <div class="lab-stat"><span>Tổng tiền cộng dồn</span><b>${total.toLocaleString('vi-VN')}đ</b></div>
+            <div class="lab-stat"><span>Số lớp con tổ hợp cần viết</span><b>3 lớp (thay vì 2³=8+)</b></div>
+          </div>`;
+        el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { tab = b.dataset.st; render(); });
+        el.querySelectorAll('[data-dadd]').forEach(b => b.onclick = () => { if (decLayers.length < 5) { decLayers.push(b.dataset.dadd); render(); } });
+        el.querySelector('[data-dpop]').onclick = () => { decLayers.pop(); render(); };
+        el.querySelector('[data-drst]').onclick = () => { decLayers = []; render(); };
+        return;
+      }
+
+      if (tab === 'proxy') {
+        const hitRate = dbReads + hits ? Math.round((hits / (dbReads + hits)) * 100) : 0;
+        const ramNoFw = Math.round((treeCount * 2.4) / 1024); // ~2.4 KB per full mesh/texture copy
+        const ramFw = Math.max(1, Math.round((3 * 2400 + treeCount * 24) / (1024 * 1024)));
+        el.innerHTML = `${tabsHtml()}
+          <div class="lab-row" style="margin-top:.75rem">
+            <button type="button" class="lab-chip${pfSub === 'proxy' ? ' is-on' : ''}" data-pfs="proxy">Caching + Protection Proxy</button>
+            <button type="button" class="lab-chip${pfSub === 'flyweight' ? ' is-on' : ''}" data-pfs="flyweight">Flyweight (Tiết kiệm RAM)</button>
+          </div>
+          ${pfSub === 'proxy' ? `
+            <div class="lab-row" style="margin-top:.75rem">
+              <button type="button" class="lab-chip${role === 'admin' ? ' is-on' : ''}" data-pr="admin">Vai trò: admin</button>
+              <button type="button" class="lab-chip${role === 'guest' ? ' is-on' : ''}" data-pr="guest">Vai trò: guest</button>
+              <button type="button" class="btn" data-pq="banner.png">doc("banner.png")</button>
+              <button type="button" class="btn btn-soft" data-pq="logo.png">doc("logo.png")</button>
+              <button type="button" class="lab-chip" data-pq="secret.pdf">doc("secret.pdf" · chỉ admin)</button>
+              <button type="button" class="lab-chip" data-pclr>Xóa Cache</button>
+            </div>
+            <div class="lab-list" style="margin-top:.75rem">
+              ${pLog.length ? pLog.slice(-5).map(x => `<div class="lab-kv"><span>${esc(x.msg)}</span><span class="lab-badge ${x.cls}">${esc(x.tag)}</span></div>`).join('') : '<div class="lab-kv"><span>Bấm gọi <code>doc("banner.png")</code> hai lần liên tiếp để thấy Cache MISS → Cache HIT!</span></div>'}
+            </div>
+            <div class="lab-stats">
+              <div class="lab-stat"><span>Lần đọc đĩa/DB thật</span><b>${dbReads}</b></div>
+              <div class="lab-stat"><span>Lần trả từ Proxy Cache</span><b>${hits}</b></div>
+              <div class="lab-stat"><span>Tỉ lệ Cache Hit</span><b>${hitRate}%</b></div>
+            </div>
+          ` : `
+            <div class="lab-row" style="margin-top:.75rem">
+              <label class="lab-field"><span>Số lượng cây trong bản đồ game: <b>${treeCount.toLocaleString('vi-VN')} cây</b></span><input type="range" min="1000" max="200000" step="1000" value="${treeCount}" data-fw></label>
+            </div>
+            <div class="lab-stats">
+              <div class="lab-stat"><span>Không dùng Flyweight (chép texture mỗi cây)</span><b>${ramNoFw} MB</b></div>
+              <div class="lab-stat"><span>Dùng Flyweight (3 mẫu chung + tọa độ x,y)</span><b>${ramFw} MB</b></div>
+              <div class="lab-stat"><span>RAM tiết kiệm được</span><b>~${Math.max(0, Math.round((1 - ramFw / Math.max(1, ramNoFw)) * 100))}%</b></div>
+            </div>
+            <div class="dsa-note is-ok">Flyweight Factory lưu duy nhất 3 đối tượng LoaiCay (Thông, Sồi, Dừa); mỗi cây chỉ giữ 24 byte tọa độ (x, y) + con trỏ trỏ về mẫu dùng chung.</div>
+          `}`;
+        el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { tab = b.dataset.st; render(); });
+        el.querySelectorAll('[data-pfs]').forEach(b => b.onclick = () => { pfSub = b.dataset.pfs; render(); });
+        el.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { role = b.dataset.pr; render(); });
+        el.querySelectorAll('[data-pq]').forEach(b => b.onclick = () => {
+          const k = b.dataset.pq;
+          if (k === 'secret.pdf' && role !== 'admin') {
+            pLog.push({ msg: `[${role}] doc("${k}") → Protection Proxy chặn ngay ở cổng!`, tag: '403 BỊ CHẶN', cls: 'is-err' });
+          } else if (cache[k]) {
+            hits++;
+            pLog.push({ msg: `[${role}] doc("${k}") → Trả tức thì từ RAM cache (0 truy vấn DB)`, tag: 'CACHE HIT', cls: 'is-ok' });
+          } else {
+            dbReads++;
+            cache[k] = true;
+            pLog.push({ msg: `[${role}] doc("${k}") → Cache MISS → Gọi KhoAnh thật & lưu cache`, tag: 'DB READ', cls: 'is-warn' });
+          }
+          render();
+        });
+        const pclr = el.querySelector('[data-pclr]');
+        if (pclr) pclr.onclick = () => { cache = {}; dbReads = 0; hits = 0; pLog = []; render(); };
+        const fw = el.querySelector('[data-fw]');
+        if (fw) fw.oninput = () => { treeCount = Number(fw.value); render(); };
+        return;
+      }
+
+      // Composite & Bridge
+      const subSize = 25 + 35 + extraFiles * 15;
+      const totalSize = 40 + subSize;
+      el.innerHTML = `${tabsHtml()}
+        <div class="lab-row" style="margin-top:.75rem">
+          <button type="button" class="lab-chip${cbSub === 'composite' ? ' is-on' : ''}" data-cbs="composite">Composite (Cây đệ quy)</button>
+          <button type="button" class="lab-chip${cbSub === 'bridge' ? ' is-on' : ''}" data-cbs="bridge">Bridge (M×N → M+N lớp)</button>
+        </div>
+        ${cbSub === 'composite' ? `
+          <div class="lab-row" style="margin-top:.75rem">
+            <button type="button" class="btn" data-cadd>+ Thêm tệp 15 KB vào src/mon/</button>
+            <button type="button" class="lab-chip" data-crst ${!extraFiles ? 'disabled' : ''}>Đặt lại cây</button>
+          </div>
+          <pre class="lab-pre" style="margin-top:.75rem">src/  → dung_luong() = ${totalSize} KB\n├── app.js (Lá: 40 KB)\n└── mon/  → dung_luong() = ${subSize} KB\n    ├── os.js (Lá: 25 KB)\n    ├── db.js (Lá: 35 KB)${Array.from({ length: extraFiles }, (_, i) => `\n    └── dp_${i + 1}.js (Lá: 15 KB)`).join('')}</pre>
+          <div class="dsa-note is-ok">Client chỉ gọi duy nhất <code>goc.dung_luong()</code> — không cần phân biệt bên trong có bao nhiêu tầng thư mục lồng nhau.</div>
+        ` : `
+          <div class="lab-row" style="margin-top:.75rem">
+            <label class="lab-field"><span>Số loại Điều khiển (M): <b>${bridgeR}</b></span><input type="range" min="2" max="8" value="${bridgeR}" data-br></label>
+            <label class="lab-field"><span>Số loại Thiết bị (N): <b>${bridgeD}</b></span><input type="range" min="2" max="8" value="${bridgeD}" data-bd></label>
+          </div>
+          <div class="lab-stats">
+            <div class="lab-stat"><span>Kế thừa chéo (M × N lớp)</span><b>${bridgeR * bridgeD} lớp</b></div>
+            <div class="lab-stat"><span>Dùng Bridge (M + N lớp)</span><b>${bridgeR + bridgeD} lớp</b></div>
+            <div class="lab-stat"><span>Số lớp giảm được</span><b>−${bridgeR * bridgeD - (bridgeR + bridgeD)} lớp</b></div>
+          </div>
+          <div class="dsa-note is-ok">DieuKhien giữ 1 tham chiếu cầu nối <code>self.thiet_bi</code> → thêm thiết bị mới (Máy chiếu, Quạt) hoàn toàn không phải viết lại các lớp Điều khiển!</div>
+        `}`;
+      el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { tab = b.dataset.st; render(); });
+      el.querySelectorAll('[data-cbs]').forEach(b => b.onclick = () => { cbSub = b.dataset.cbs; render(); });
+      const cadd = el.querySelector('[data-cadd]');
+      if (cadd) cadd.onclick = () => { if (extraFiles < 5) { extraFiles++; render(); } };
+      const crst = el.querySelector('[data-crst]');
+      if (crst) crst.onclick = () => { extraFiles = 0; render(); };
+      const br = el.querySelector('[data-br]');
+      if (br) br.oninput = () => { bridgeR = Number(br.value); render(); };
+      const bd = el.querySelector('[data-bd]');
+      if (bd) bd.oninput = () => { bridgeD = Number(bd.value); render(); };
+    };
+    render();
+  },
+
+  'dp-behavioral'(el, lab = {}) {
+    let tab = ['strategy', 'observer', 'command', 'chain', 'state'].includes(lab.focus) ? lab.focus : 'strategy';
+    // Strategy
+    let strat = 'std', kg = 3;
+    // Observer
+    let subs = { email: true, push: true, kho: false, analytics: true }, obLog = [];
+    // Command + Memento
+    let val = 0, undoSt = [], redoSt = [], snaps = [];
+    // Chain of Responsibility
+    let hasUser = true, isAdmin = true, underLimit = true, validBody = true;
+    // State machine
+    let orderState = 'MOI', stateMsg = 'Đơn hàng mới tạo ở trạng thái MOI. Hãy thử thanh_toan() hoặc gọi sai thứ tự giao() để xem lớp State tự bảo vệ!';
+
+    const tabsHtml = () => `
+      <div class="dsa-top">
+        <div class="dsa-mode-tabs">
+          <button type="button" class="lab-chip${tab === 'strategy' ? ' is-on' : ''}" data-bt="strategy">Strategy & Template</button>
+          <button type="button" class="lab-chip${tab === 'observer' ? ' is-on' : ''}" data-bt="observer">Observer & Mediator</button>
+          <button type="button" class="lab-chip${tab === 'command' ? ' is-on' : ''}" data-bt="command">Command & Memento</button>
+          <button type="button" class="lab-chip${tab === 'chain' ? ' is-on' : ''}" data-bt="chain">Chain (Middleware)</button>
+          <button type="button" class="lab-chip${tab === 'state' ? ' is-on' : ''}" data-bt="state">State Pattern</button>
+        </div>
+      </div>`;
+
+    const render = () => {
+      if (tab === 'strategy') {
+        const STRATS = {
+          std: { cls: 'GiaoTieuChuan', fn: k => k * 10000, desc: 'kl × 10.000đ' },
+          fast: { cls: 'GiaoNhanh', fn: k => k * 20000 + 15000, desc: 'kl × 20.000đ + 15.000đ' },
+          free: { cls: 'GiaoMienPhi', fn: () => 0, desc: '0đ (voucher Freeship)' },
+        };
+        const cur = STRATS[strat];
+        const fee = cur.fn(kg);
+        el.innerHTML = `${tabsHtml()}
+          <div class="lab-row" style="margin-top:.75rem">
+            ${Object.entries(STRATS).map(([k, v]) => `<button type="button" class="lab-chip${k === strat ? ' is-on' : ''}" data-sg="${k}">${esc(v.cls)}</button>`).join('')}
+            <label class="lab-field"><span>Khối lượng đơn: <b>${kg} kg</b></span><input type="range" min="1" max="15" value="${kg}" data-skg></label>
+          </div>
+          <pre class="lab-pre" style="margin-top:.75rem">don = DonGiaoHang(${kg}, ${cur.cls}())\ndon.phi_ship()  # → ${fee.toLocaleString('vi-VN')}đ  (${cur.desc})\n# Không có 1 câu if/elif nào trong DonGiaoHang!</pre>
+          <div class="lab-stats">
+            <div class="lab-stat"><span>Chiến lược hiện tại</span><b>${esc(cur.cls)}</b></div>
+            <div class="lab-stat"><span>Phí vận chuyển</span><b>${fee.toLocaleString('vi-VN')}đ</b></div>
+            <div class="lab-stat"><span>Hoán đổi lúc chạy</span><b>doi_chien_luoc() O(1)</b></div>
+          </div>`;
+        el.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { tab = b.dataset.bt; render(); });
+        el.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { strat = b.dataset.sg; render(); });
+        el.querySelector('[data-skg]').oninput = e => { kg = Number(e.target.value); render(); };
+        return;
+      }
+
+      if (tab === 'observer') {
+        const LABELS = { email: 'KenhEmail', push: 'PushApp', kho: 'HeThongKho', analytics: 'PhanTichData' };
+        const activeCount = Object.values(subs).filter(Boolean).length;
+        el.innerHTML = `${tabsHtml()}
+          <div class="lab-row" style="margin-top:.75rem">
+            ${Object.entries(LABELS).map(([k, lbl]) => `<button type="button" class="lab-chip${subs[k] ? ' is-on' : ''}" data-os="${k}">${subs[k] ? '✓ ' : '+ '}${esc(lbl)}</button>`).join('')}
+            <button type="button" class="btn" data-opub="Hàng đã về kho!">Phát sự kiện: Về kho ▶</button>
+            <button type="button" class="btn btn-soft" data-opub="Flash Sale -30%">Phát: Flash Sale ▶</button>
+          </div>
+          <div class="lab-list" style="margin-top:.75rem">
+            ${obLog.length ? obLog.slice(-5).map(x => `<div class="lab-kv"><span>${esc(x.msg)}</span><span class="lab-badge is-ok">${x.n} kênh nhận</span></div>`).join('') : '<div class="lab-kv"><span>Bật/tắt các Observer bên trên rồi bấm "Phát sự kiện" để xem luồng Pub/Sub tự động đẩy tin.</span></div>'}
+          </div>
+          <div class="lab-stats">
+            <div class="lab-stat"><span>Đang đăng ký (Subscribers)</span><b>${activeCount} / 4</b></div>
+            <div class="lab-stat"><span>Sự kiện đã phát</span><b>${obLog.length}</b></div>
+            <div class="lab-stat"><span>Liên kết Subject ↔ Observer</span><b>Lỏng hoàn toàn</b></div>
+          </div>`;
+        el.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { tab = b.dataset.bt; render(); });
+        el.querySelectorAll('[data-os]').forEach(b => b.onclick = () => { subs[b.dataset.os] = !subs[b.dataset.os]; render(); });
+        el.querySelectorAll('[data-opub]').forEach(b => b.onclick = () => {
+          const got = Object.entries(LABELS).filter(([k]) => subs[k]).map(([, v]) => v);
+          obLog.push({ msg: `phat("${b.dataset.opub}") → ${got.length ? got.join(', ') : '(không có ai đăng ký)'}`, n: got.length });
+          render();
+        });
+        return;
+      }
+
+      if (tab === 'command') {
+        el.innerHTML = `${tabsHtml()}
+          <div class="lab-row" style="margin-top:.75rem">
+            <button type="button" class="btn" data-cdo="10">+ LenhCong(10)</button>
+            <button type="button" class="btn btn-soft" data-cdo="25">+ LenhCong(25)</button>
+            <button type="button" class="lab-chip" data-cdo="-5">+ LenhCong(-5)</button>
+            <button type="button" class="lab-chip" data-cundo ${!undoSt.length ? 'disabled' : ''}>↶ Undo (${undoSt.length})</button>
+            <button type="button" class="lab-chip" data-credo ${!redoSt.length ? 'disabled' : ''}>↷ Redo (${redoSt.length})</button>
+            <button type="button" class="lab-chip" data-csnap>Chụp Memento</button>
+          </div>
+          <div class="lab-stats" style="margin-top:.75rem">
+            <div class="lab-stat"><span>Giá trị MayTinh hiện tại</span><b>${val}</b></div>
+            <div class="lab-stat"><span>Ngăn xếp Undo</span><b>${undoSt.length ? undoSt.map(x => `${x >= 0 ? '+' : ''}${x}`).join(' → ') : 'Trống'}</b></div>
+            <div class="lab-stat"><span>Ngăn xếp Redo</span><b>${redoSt.length ? redoSt.map(x => `${x >= 0 ? '+' : ''}${x}`).join(' → ') : 'Trống'}</b></div>
+          </div>
+          ${snaps.length ? `<div class="lab-row" style="margin-top:.75rem">${snaps.map((s, i) => `<button type="button" class="lab-chip" data-crest="${i}">Khôi phục Memento #${i + 1} (gt=${s})</button>`).join('')}</div>` : '<div class="dsa-note" style="margin-top:.75rem">Bấm "Chụp Memento" ở bất kỳ thời điểm nào để lưu ảnh trạng thái bất biến và nhảy thẳng về đó sau này.</div>'}`;
+        el.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { tab = b.dataset.bt; render(); });
+        el.querySelectorAll('[data-cdo]').forEach(b => b.onclick = () => {
+          const d = Number(b.dataset.cdo);
+          val += d;
+          undoSt.push(d);
+          redoSt = [];
+          render();
+        });
+        el.querySelector('[data-cundo]').onclick = () => {
+          if (!undoSt.length) return;
+          const d = undoSt.pop();
+          val -= d;
+          redoSt.push(d);
+          render();
+        };
+        el.querySelector('[data-credo]').onclick = () => {
+          if (!redoSt.length) return;
+          const d = redoSt.pop();
+          val += d;
+          undoSt.push(d);
+          render();
+        };
+        el.querySelector('[data-csnap]').onclick = () => { snaps.push(val); render(); };
+        el.querySelectorAll('[data-crest]').forEach(b => b.onclick = () => {
+          val = snaps[Number(b.dataset.crest)];
+          undoSt = [];
+          redoSt = [];
+          render();
+        });
+        return;
+      }
+
+      if (tab === 'chain') {
+        const nodes = [
+          { name: '1. KiemTraDangNhap (Auth)', ok: hasUser, err: '401 Chưa đăng nhập' },
+          { name: '2. KiemTraQuyen (Role=admin)', ok: isAdmin, err: '403 Không có quyền' },
+          { name: '3. GioiHanTanSuat (Rate Limit)', ok: underLimit, err: '429 Quá nhiều request' },
+          { name: '4. KiemTraDuLieu (Validator)', ok: validBody, err: '400 Payload sai định dạng' },
+          { name: '5. XuLyChinh (Controller)', ok: true, err: '' },
+        ];
+        let blocked = false, finalStatus = '200 OK — Thực thi thành công!';
+        const rows = nodes.map(n => {
+          if (blocked) return { name: n.name, tag: 'BỎ QUA', cls: '' };
+          if (!n.ok) {
+            blocked = true;
+            finalStatus = n.err;
+            return { name: n.name, tag: `CHẶN (${n.err.slice(0, 3)})`, cls: 'is-err' };
+          }
+          return { name: n.name, tag: n.name.startsWith('5.') ? '200 OK ✓' : 'CHUYỂN TIẾP →', cls: 'is-ok' };
+        });
+        el.innerHTML = `${tabsHtml()}
+          <div class="lab-row" style="margin-top:.75rem">
+            <button type="button" class="lab-chip${hasUser ? ' is-on' : ''}" data-ch="u">user: ${hasUser ? '"Duy"' : 'None'}</button>
+            <button type="button" class="lab-chip${isAdmin ? ' is-on' : ''}" data-ch="a">role: ${isAdmin ? '"admin"' : '"user"'}</button>
+            <button type="button" class="lab-chip${underLimit ? ' is-on' : ''}" data-ch="r">rate_limit: ${underLimit ? 'OK' : 'Vượt'}</button>
+            <button type="button" class="lab-chip${validBody ? ' is-on' : ''}" data-ch="v">payload: ${validBody ? 'Hợp lệ' : 'Thiếu trường'}</button>
+          </div>
+          <div class="lab-list" style="margin-top:.75rem">
+            ${rows.map(r => `<div class="lab-kv"><span><b>${esc(r.name)}</b></span><span class="lab-badge ${r.cls}">${esc(r.tag)}</span></div>`).join('')}
+          </div>
+          <div class="dsa-note ${blocked ? 'is-err' : 'is-ok'}">Kết quả dây chuyền <code>POST /admin/courses</code>: <b>${esc(finalStatus)}</b></div>`;
+        el.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { tab = b.dataset.bt; render(); });
+        el.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => {
+          const k = b.dataset.ch;
+          if (k === 'u') hasUser = !hasUser;
+          if (k === 'a') isAdmin = !isAdmin;
+          if (k === 'r') underLimit = !underLimit;
+          if (k === 'v') validBody = !validBody;
+          render();
+        });
+        return;
+      }
+
+      // State Pattern tab
+      const STATES = ['MOI', 'DA_TRA', 'DA_GIAO'];
+      const CLS_MAP = { MOI: 'TrangThaiMoi', DA_TRA: 'TrangThaiDaTra', DA_GIAO: 'TrangThaiDaGiao' };
+      el.innerHTML = `${tabsHtml()}
+        <div class="lab-row" style="margin-top:.75rem">
+          <button type="button" class="btn" data-sa="pay">don.thanh_toan()</button>
+          <button type="button" class="btn btn-soft" data-sa="ship">don.giao()</button>
+          <button type="button" class="lab-chip" data-sa="reset">Tạo đơn mới (MOI)</button>
+        </div>
+        <div class="lab-list" style="margin-top:.75rem">
+          ${STATES.map(s => `<div class="lab-kv${orderState === s ? ' is-win' : ''}"><span><b>${esc(CLS_MAP[s])}</b> (<code>ten = "${s}"</code>)</span><span class="lab-badge ${orderState === s ? 'is-ok' : ''}">${orderState === s ? 'TRẠNG THÁI HIỆN TẠI' : 'Đang chờ'}</span></div>`).join('')}
+        </div>
+        <div class="dsa-note ${stateMsg.startsWith('✗') ? 'is-err' : 'is-ok'}">${esc(stateMsg)}</div>`;
+      el.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { tab = b.dataset.bt; render(); });
+      el.querySelectorAll('[data-sa]').forEach(b => b.onclick = () => {
+        const a = b.dataset.sa;
+        if (a === 'reset') {
+          orderState = 'MOI';
+          stateMsg = '✓ Đặt lại DonHang ở TrangThaiMoi ("MOI").';
+        } else if (a === 'pay') {
+          if (orderState === 'MOI') { orderState = 'DA_TRA'; stateMsg = '✓ TrangThaiMoi.thanh_toan() trả True và tự chuyển đơn sang TrangThaiDaTra ("DA_TRA").'; }
+          else stateMsg = `✗ ${CLS_MAP[orderState]}.thanh_toan() trả False — không thể thanh toán lại ở trạng thái ${orderState}!`;
+        } else if (a === 'ship') {
+          if (orderState === 'DA_TRA') { orderState = 'DA_GIAO'; stateMsg = '✓ TrangThaiDaTra.giao() trả True và chuyển đơn sang TrangThaiDaGiao ("DA_GIAO").'; }
+          else stateMsg = `✗ ${CLS_MAP[orderState]}.giao() trả False — chỉ giao được khi đơn đang ở DA_TRA!`;
+        }
+        render();
+      });
     };
     render();
   },

@@ -99,13 +99,22 @@ assert.deepEqual(STAGES.map(s => s.challenge).sort(), Object.keys(CHALLENGES).so
 /* Mọi môn: chạy thật từng đoạn code mẫu, lời giải và code cho sẵn bằng chính bộ chấm của trang */
 const jobs = [];
 const run = (where, request, expect) => jobs.push({ where, request, expect });
-let tasks = 0, drills = 0;
+let tasks = 0, drills = 0, sqlLabs = 0;
 for (const s of SUBJECTS) {
   assert.equal(new Set(s.lessons.map(l => l.id)).size, s.lessons.length, `${s.title}: trùng mã bài`);
   for (const l of s.lessons) {
     const where = `${s.title} / ${l.title}`;
     assert.ok(itemsOf(l).length, `${where}: không có gì để làm`);
-    if (l.lab) assert.ok(LAB_KINDS.has(l.lab.kind) && l.lab.title, `${where}: lab không hợp lệ`);
+    if (l.lab) {
+      assert.ok(LAB_KINDS.has(l.lab.kind) && l.lab.title, `${where}: lab không hợp lệ`);
+      for (const [i, c] of (l.lab.challenges ?? []).entries()) {
+        sqlLabs++;
+        assert.ok(c.title && c.ask && c.hint && c.answer && c.start, `${where}: lab đề ${i + 1} thiếu trường`);
+        const req = code => ({ kind: 'sqlcheck', schema: (s.schema ?? '') + (c.schema ?? ''), code, answer: c.answer, probe: c.probe });
+        run(`${where}: lab SQL đề ${i + 1} (lời giải)`, req(c.answer), r => r.ok);
+        run(`${where}: lab SQL đề ${i + 1} (code mẫu không đạt sẵn)`, req(c.start), r => !r.ok);
+      }
+    }
     for (const [i, d] of (l.drills ?? []).entries()) {
       drills++;
       assert.ok(d.ask && d.hint && d.fields?.length, `${where}: thực hành ${i + 1} thiếu phần`);
@@ -132,4 +141,4 @@ assert.equal(py.status, 0, py.stderr);
 const bad = JSON.parse(py.stdout).flatMap((r, i) => (jobs[i].expect(r) ? [] : [`${jobs[i].where}\n  ${JSON.stringify(r)}`]));
 assert.deepEqual(bad, [], bad.join('\n'));
 
-console.log(`Đạt: ${SUBJECTS.length} môn, ${TOTAL} bài, ${tasks} bài tập code, ${drills} bài thực hành chuyên ngành, ${STAGES.length} đề tổng hợp + ${sdBuilds} bài dựng & bắn tải System Design, ${jobs.length} lần chạy thử.`);
+console.log(`Đạt: ${SUBJECTS.length} môn, ${TOTAL} bài, ${tasks} bài tập code, ${sqlLabs} đề lab SQL, ${drills} bài thực hành chuyên ngành, ${STAGES.length} đề tổng hợp + ${sdBuilds} bài dựng & bắn tải System Design, ${jobs.length} lần chạy thử.`);

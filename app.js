@@ -1,4 +1,5 @@
 import { SUBJECTS, TOTAL, itemsOf } from './mon/index.js';
+import { mountAdminView, sanitizeAdminHtml } from './admin.js';
 import { editorHtml, esc, tableHtml, wireEditor } from './code.js';
 import { arenaHtml, calcHtml, challenge, demoHtml, wireArena, wireCalc, wireDemo } from './design.js';
 import { drillHtml, labHtml, wireDrill, wireLab } from './lab.js';
@@ -9,7 +10,7 @@ import {
 } from './ui.js';
 import {
   SUPABASE_CALLBACK_URL, SUPABASE_PROVIDERS_DASHBOARD, SUPABASE_WS_URL,
-  broadcastActivity, fetchLeaderboard, getAuthProvider, getCloudState, getRealtimeState, getUserAvatar, initCloud,
+  broadcastActivity, fetchCatalogOverrides, fetchLeaderboard, getAuthProvider, getCloudState, getRealtimeState, getUserAvatar, initCloud,
   pushCode, pushGraph, pushProfile, pushProgress, reconnectRealtime,
   sendRealtimeChat, sendRealtimePing, signIn, signInWithGoogle, signOut, signUp,
   subscribeLeaderboardChanges, subscribeRealtime, syncAll, updateAccountSettings, updateRealtimePresence,
@@ -106,23 +107,107 @@ app.addEventListener('click', async e => {
   $(`[data-lang="${to}"]`)?.focus({ preventScroll: true });
 });
 
-/* ---------- Lộ trình và tiến độ ---------- */
-const PATH = SUBJECTS.flatMap(s => s.lessons.map(l => ({ s, l, key: `${s.id}/${l.id}`, href: `#/mon/${s.id}/${l.id}` })));
-const isDone = p => itemsOf(p.l).every(i => me.ok[`${p.key}#${i}`]);
-const doneIn = s => PATH.filter(p => p.s === s && isDone(p)).length;
+/* ---------- Cấu hình khóa học/bài học trực tiếp từ Supabase (Admin overrides) ---------- */
+const catalog = { courses: {}, lessons: {} };
+const courseRule = s => {
+  const ov = catalog.courses[s.id];
+  const idx = SUBJECTS.indexOf(s);
+  return {
+    published: ov ? ov.published !== false : true,
+    lockSeq: ov ? ov.lock_sequential !== false : true,
+    lockLab: ov ? ov.lock_lab_until_theory !== false : true,
+    sortOrder: ov?.sort_order ?? idx,
+    title: ov?.title || '',
+    description: ov?.description || '',
+    needNote: ov?.need_note || '',
+  };
+};
+const subjectInfo = s => {
+  const base = tSubject(s);
+  const ov = catalog.courses[s.id];
+  if (!ov) return base;
+  return {
+    ...base,
+    title: ov.title || base.title,
+    text: ov.description || base.text,
+    need: ov.need_note || base.need,
+  };
+};
+const lessonInfo = (key, l) => {
+  const base = tLesson(key, l);
+  const ov = catalog.lessons[key];
+  if (!ov) return base;
+  return {
+    title: ov.title || base.title,
+    lead: ov.lead || base.lead,
+  };
+};
+const visibleSubjects = () => {
+  const admin = getCloudState().isAdmin;
+  return [...SUBJECTS]
+    .filter(s => admin || courseRule(s).published)
+    .sort((a, b) => courseRule(a).sortOrder - courseRule(b).sortOrder);
+};
+const lessonVisible = (s, l) => {
+  if (getCloudState().isAdmin) return true;
+  const ov = catalog.lessons[`${s.id}/${l.id}`];
+  return ov ? ov.published !== false : true;
+};
+
+/* ---------- Lộ trình, tiến độ & khóa tuần tự (Bài 1 mở → Bài 2..N khóa; Lý thuyết → Mở Bài tập/Lab) ---------- */
+let PATH = [];
+function rebuildPath() {
+  PATH = SUBJECTS.flatMap(s => {
+    const base = s.lessons.map(l => ({ s, l, key: `${s.id}/${l.id}`, href: `#/mon/${s.id}/${l.id}` }));
+    const baseKeys = new Set(base.map(x => x.key));
+    const custom = Object.values(catalog.lessons)
+      .filter(r => r.subject_id === s.id && r.is_custom && !baseKeys.has(r.lesson_key))
+      .sort((a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999))
+      .map(r => ({
+        s,
+        l: {
+          id: r.lesson_id,
+          title: r.title,
+          lead: r.lead || '',
+          body: [sanitizeAdminHtml(r.body_html) || `<p>${esc(r.lead || r.title)}</p>`],
+          isCustom: true,
+        },
+        key: r.lesson_key,
+        href: `#/mon/${s.id}/${r.lesson_id}`,
+      }));
+    return [...base, ...custom].map((item, idx) => ({ ...item, idx }));
+  });
+}
+rebuildPath();
+
+const hasTheory = l => !l.design;
+const itemsOfEntry = l => (l.isCustom ? ['theory'] : itemsOf(l));
+const isDone = p => itemsOfEntry(p.l).every(i => me.ok[`${p.key}#${i}`]);
+const doneItemsOf = p => itemsOfEntry(p.l).filter(i => me.ok[`${p.key}#${i}`]).length;
+const isTheoryRead = p => !hasTheory(p.l) || !!me.ok[`${p.key}#theory`] || doneItemsOf(p) > 0;
+const prevOf = p => (p.idx > 0 ? PATH.find(x => x.s === p.s && x.idx === p.idx - 1) : null);
+const isUnlocked = p => !courseRule(p.s).lockSeq || !!catalog.lessons[p.key]?.free_unlock || p.idx === 0 || isDone(p) || (prevOf(p) ? isDone(prevOf(p)) : true);
+const isLabUnlocked = p => isUnlocked(p) && (!courseRule(p.s).lockLab || isTheoryRead(p));
+const lessonsOf = s => PATH.filter(p => p.s === s && lessonVisible(s, p.l));
+const doneIn = s => lessonsOf(s).filter(isDone).length;
+const unlockedIn = s => lessonsOf(s).filter(isUnlocked).length;
+const theoryReadIn = s => lessonsOf(s).filter(p => hasTheory(p.l) && isUnlocked(p) && isTheoryRead(p)).length;
+const theoryTotalIn = s => lessonsOf(s).filter(p => hasTheory(p.l)).length;
+const firstOpenIn = s => lessonsOf(s).find(p => isUnlocked(p) && !isDone(p)) ?? lessonsOf(s)[0];
 const countStats = () => ({
   lessons: PATH.filter(isDone).length,
-  items: Object.values(me.ok).filter(Boolean).length,
+  items: Object.entries(me.ok).filter(([k, v]) => v && !k.endsWith('#theory')).length,
 });
-const TOTAL_TASKS = SUBJECTS.reduce((sum, s) => sum + s.lessons.reduce((a, l) => a + (l.tasks?.length ?? 0) + (l.drills?.length ?? 0) + (l.builds?.length ?? 0), 0), 0);
+const TOTAL_TASKS = SUBJECTS.reduce((sum, s) => sum + s.lessons.reduce((a, l) => a + (l.tasks?.length ?? 0) + (l.drills?.length ?? 0) + (l.builds?.length ?? 0) + (l.lab?.challenges?.length ?? 0), 0), 0);
 const TOTAL_DESIGNS = PATH.filter(p => p.l.design).length;
 const TOTAL_SD_LABS = TOTAL_DESIGNS + SUBJECTS.reduce((sum, s) => sum + s.lessons.reduce((a, l) => a + (l.builds?.length ?? 0), 0), 0);
 const DB_SUBJECT = SUBJECTS.find(s => s.id === 'database');
 const CACHE_DEMO = SUBJECTS.find(s => s.id === 'system-design')?.lessons.find(l => l.id === 'cache')?.demo;
 
 function resume() {
-  const from = Math.max(0, PATH.findIndex(p => p.key === me.last));
-  return PATH.slice(from).find(p => !isDone(p)) ?? PATH.find(p => !isDone(p));
+  const active = PATH.filter(p => courseRule(p.s).published && lessonVisible(p.s, p.l));
+  const from = Math.max(0, active.findIndex(p => p.key === me.last));
+  return active.slice(from).find(p => isUnlocked(p) && !isDone(p)) ?? active.find(p => isUnlocked(p) && !isDone(p));
 }
 let currentCrumb = '';
 function header(crumbText = currentCrumb) {
@@ -141,15 +226,21 @@ function header(crumbText = currentCrumb) {
     if (location.hash === '#/bang-xep-hang') lbLink.setAttribute('aria-current', 'page');
     else lbLink.removeAttribute('aria-current');
   }
+  const admLink = document.querySelector('[data-admin-nav]');
+  if (admLink) {
+    admLink.title = t('adminTitle');
+    if (location.hash.startsWith('#/admin')) admLink.setAttribute('aria-current', 'page');
+    else admLink.removeAttribute('aria-current');
+  }
 }
 const nameOf = p => {
-  const lt = tLesson(p.key, p.l).title;
+  const lt = lessonInfo(p.key, p.l).title;
   return p.l.design ? t('designPrefix', { title: lt }) : lt;
 };
 function nextLink(p) {
   const n = PATH[PATH.indexOf(p) + 1];
   if (!n) return `<a class="btn" href="#/">${esc(t('backHome'))}${ICONS.arrow}</a>`;
-  return `<a class="btn" href="${n.href}">${esc(n.s === p.s ? t('nextLesson', { title: nameOf(n) }) : t('nextSubject', { title: tSubject(n.s).title }))}${ICONS.arrow}</a>`;
+  return `<a class="btn" href="${n.href}">${esc(n.s === p.s ? t('nextLesson', { title: nameOf(n) }) : t('nextSubject', { title: subjectInfo(n.s).title }))}${ICONS.arrow}</a>`;
 }
 
 /* ---------- Hiển thị trạng thái WebSocket Realtime trên thanh trên & trang đầu ---------- */
@@ -214,9 +305,10 @@ function home() {
   const hello = lang === 'py' ? HELLO.body.run : localize(HELLO, packs[lang].hello, lang).body[0].run;
   const bento = me.view === 'bento';
   const ctaLabel = !next ? t('heroCtaDone') : me.last ? t('heroCtaResume', { title: nameOf(next) }) : t('heroCtaStart');
-  const c1 = SUBJECTS.slice(0, 4).reduce((a, s) => a + s.lessons.length, 0);
-  const c2 = SUBJECTS.slice(4, 7).reduce((a, s) => a + s.lessons.length, 0);
-  const c3 = SUBJECTS[7].lessons.length - TOTAL_DESIGNS;
+  const sumBy = ids => SUBJECTS.filter(s => ids.includes(s.id)).reduce((a, s) => a + s.lessons.length, 0);
+  const c1 = sumBy(['co-so', 'ky-thuat', 'huong-doi-tuong', 'giai-thuat']);
+  const c2 = sumBy(['database', 'mang', 'he-dieu-hanh']);
+  const c3 = sumBy(['design-patterns', 'system-design']) - TOTAL_DESIGNS;
 
   app.innerHTML = `
     <section class="hero-stage">
@@ -439,13 +531,15 @@ function home() {
           <button type="button" data-view="bento" aria-pressed="${bento}">${ICONS.grid}${esc(t('viewBento'))}</button>
         </div>
       </div>
-      <ol class="road${bento ? ' is-bento' : ''}">${SUBJECTS.map((s, idx) => {
-        const ts = tSubject(s);
-        const n = doneIn(s), total = s.lessons.length, pct = Math.round((n / total) * 100);
+      <ol class="road${bento ? ' is-bento' : ''}">${visibleSubjects().map((s, idx) => {
+        const ts = subjectInfo(s);
+        const list = lessonsOf(s);
+        const n = doneIn(s), total = list.length || s.lessons.length, pct = total ? Math.round((n / total) * 100) : 0;
+        const hiddenTag = !courseRule(s).published ? ` · ${t('adminHidden')}` : '';
         return `<li><a class="road-card${n === total ? ' is-done' : ''}" data-spot href="#/mon/${s.id}">
           ${stone(s.km)}
-          <div class="bento-top"><span class="stone-chip">Km ${s.km}</span><span class="lang-chip">${esc(langOf(s))}</span></div>
-          <span class="what"><span class="mod-code">MOD-0${idx + 1}</span><b>${esc(ts.title)}</b><span>${esc(ts.text)}</span></span>
+          <div class="bento-top"><span class="stone-chip">Km ${s.km}</span><span class="lang-chip">${esc(langOf(s))}${esc(hiddenTag)}</span></div>
+          <span class="what"><span class="mod-code">MOD-${String(idx + 1).padStart(2, '0')}</span><b>${esc(ts.title)}</b><span>${esc(ts.text)}</span></span>
           <span class="meta">
             <span class="meta-row"><span>${esc(n ? t('doneOf', { done: n, total }) : t('countLessons', { n: total }))}</span><span class="lang-chip">${esc(langOf(s))}</span></span>
             <span class="mini-meter" aria-hidden="true"><i style="width:${pct}%"></i></span>
@@ -546,17 +640,87 @@ function home() {
   };
 }
 
-/* ---------- Trang môn học ---------- */
-function subject(s) {
-  const ts = tSubject(s);
-  const n = doneIn(s), total = s.lessons.length, pct = Math.round((n / total) * 100);
+/* ---------- Trang môn học (2 hướng riêng: Lý thuyết · Bài tập & Lab + khóa từ Bài 2) ---------- */
+function practiceSummary(l) {
+  if (l.design) return t('trackCapstoneTag');
+  const parts = [];
+  if (l.lab?.challenges?.length) parts.push(t('trackSqlLabs', { n: l.lab.challenges.length }));
+  else if (l.lab) parts.push(t('trackOneLab'));
+  if (l.builds?.length) parts.push(t('trackSdBuilds', { n: l.builds.length }));
+  if (l.tasks?.length) parts.push(t('trackTasks', { n: l.tasks.length }));
+  if (l.drills?.length) parts.push(t('trackDrills', { n: l.drills.length }));
+  return parts.join(' · ');
+}
+
+function subject(s, track = 'ly-thuyet') {
+  const ts = subjectInfo(s);
+  const allEntries = lessonsOf(s);
+  const n = doneIn(s), total = allEntries.length || s.lessons.length, pct = total ? Math.round((n / total) * 100) : 0;
+  const unlocked = unlockedIn(s), tRead = theoryReadIn(s), tTotal = theoryTotalIn(s);
+  const isLabTrack = track === 'bai-tap';
+
   const row = l => {
-    const p = PATH.find(x => x.l === l), ok = isDone(p);
-    return `<li class="${ok ? 'done' : ''} ${l.design ? 'practice' : ''}"><a href="${p.href}"><span>${esc(nameOf(p))}</span>${ok ? `<span class="tick">${esc(t('doneBadge'))}</span>` : ''}</a></li>`;
+    const p = PATH.find(x => x.s === s && x.l.id === l.id);
+    if (!p || !lessonVisible(s, p.l)) return '';
+    const ok = isDone(p), open = isUnlocked(p), read = isTheoryRead(p), labOpen = isLabUnlocked(p);
+    const num = String(p.idx + 1).padStart(2, '0');
+    const itemsTotal = itemsOfEntry(p.l).length, itemsDone = doneItemsOf(p);
+
+    if (!isLabTrack) {
+      const targetHref = p.href;
+      const badge = !open
+        ? `<span class="lock-pill">${ICONS.lock}<span>${esc(t('lockedNeedPrev', { n: p.idx }))}</span></span>`
+        : ok
+          ? `<span class="tick">${esc(t('doneBadge'))}</span>`
+          : p.l.design
+            ? `<span class="open-pill">${esc(t('trackCapstoneTag'))}</span>`
+            : read
+              ? `<span class="read-pill">${esc(t('theoryDoneShort'))}</span>`
+              : `<span class="open-pill">${esc(t('theoryOpenShort'))}</span>`;
+      return `<li class="${ok ? 'done' : ''} ${!open ? 'is-locked' : ''} ${p.l.design ? 'practice' : ''}">
+        <a href="${targetHref}" ${!open ? 'aria-disabled="true"' : ''}>
+          <span class="row-main"><span class="row-idx">${open ? num : ICONS.lock}</span><span class="row-title">${esc(nameOf(p))}</span></span>
+          ${badge}
+        </a>
+      </li>`;
+    }
+
+    const targetHref = p.l.design || p.l.isCustom ? p.href : `${p.href}/bai-tap`;
+    const sub = p.l.isCustom ? t('adminCustomTag') : practiceSummary(p.l);
+    const badge = !open
+      ? `<span class="lock-pill">${ICONS.lock}<span>${esc(t('lockedNeedPrev', { n: p.idx }))}</span></span>`
+      : !labOpen
+        ? `<span class="lock-pill is-theory">${ICONS.lock}<span>${esc(t('lockedNeedTheory'))}</span></span>`
+        : ok
+          ? `<span class="tick">${esc(t('doneBadge'))}</span>`
+          : `<span class="open-pill">${esc(t('labProgressShort', { done: itemsDone, total: itemsTotal }))}</span>`;
+    return `<li class="${ok ? 'done' : ''} ${!labOpen ? 'is-locked' : ''} ${open && !labOpen ? 'is-need-theory' : ''} ${p.l.design ? 'practice' : ''}">
+      <a href="${targetHref}" ${!labOpen ? 'aria-disabled="true"' : ''}>
+        <span class="row-main">
+          <span class="row-idx">${labOpen ? num : ICONS.lock}</span>
+          <span class="row-stack">
+            <span class="row-title">${esc(nameOf(p))}</span>
+            ${sub ? `<small class="row-sub">${esc(sub)}</small>` : ''}
+          </span>
+        </span>
+        ${badge}
+      </a>
+    </li>`;
   };
-  const groups = s.groups
+
+  const baseGroups = s.groups
     ? s.groups.map((g, idx) => ({ ...tGroup(s.id, idx, g), lessons: g.lessons }))
     : [{ title: t('stageDefaultTitle'), text: t('stageDefaultText', { total, lang: langOf(s) }), lessons: s.lessons }];
+  const customEntries = allEntries.filter(p => p.l.isCustom).map(p => p.l);
+  const groups = customEntries.length
+    ? [...baseGroups, { title: t('adminCustomGroupTitle'), text: t('adminCustomGroupText'), lessons: customEntries }]
+    : baseGroups;
+
+  const nextLocked = allEntries.find(p => !isUnlocked(p));
+  const lockMsg = nextLocked
+    ? t('lockStripProgress', { open: unlocked, total, prev: nextLocked.idx, next: nextLocked.idx + 1 })
+    : t('lockStripAllOpen', { total });
+
   app.innerHTML = `<section class="subject wrap">
     <a class="back" href="#/">${esc(t('allSubjects'))}</a>
     <div class="subject-card" data-spot>
@@ -571,44 +735,261 @@ function subject(s) {
         ${codes(s) ? langRow() : ''}
       </div></div>
     </div>
+
+    <div class="track-grid" role="tablist" aria-label="${esc(t('trackSwitchAria'))}">
+      <a class="track-card${!isLabTrack ? ' is-active' : ''}" role="tab" aria-selected="${!isLabTrack}" href="#/mon/${s.id}/ly-thuyet">
+        <div class="track-top">
+          <span class="track-ico">${ICONS.book}</span>
+          <span class="track-kicker">${esc(t('trackStep1'))}</span>
+          <span class="track-stat">${esc(t('trackTheoryStat', { done: tRead, total: tTotal }))}</span>
+        </div>
+        <h2>${esc(t('trackTheoryTitle'))}</h2>
+        <p>${esc(t('trackTheoryDesc'))}</p>
+      </a>
+      <a class="track-card${isLabTrack ? ' is-active' : ''}" role="tab" aria-selected="${isLabTrack}" href="#/mon/${s.id}/bai-tap">
+        <div class="track-top">
+          <span class="track-ico">${ICONS.code}</span>
+          <span class="track-kicker">${esc(t('trackStep2'))}</span>
+          <span class="track-stat">${esc(t('trackLabStat', { done: n, total }))}</span>
+        </div>
+        <h2>${esc(t('trackLabTitle'))}</h2>
+        <p>${esc(t('trackLabDesc'))}</p>
+      </a>
+    </div>
+
+    <div class="lock-strip${!nextLocked ? ' is-clear' : ''}">
+      ${nextLocked ? ICONS.lock : ICONS.unlock}
+      <span>${esc(lockMsg)}</span>
+    </div>
+
     ${groups.map(g => `<div class="stage"><div class="stage-head"><h2>${esc(g.title)}</h2><p>${esc(g.text)}</p></div><ul>${g.lessons.map(row).join('')}</ul></div>`).join('')}
   </section>`;
 }
 
-/* ---------- Bài học ---------- */
-function lesson(p) {
-  const { s, key } = p, sql = s.lang === 'SQL', own = codes(s) && lang !== 'py';
+/* ---------- Cổng chặn khi truy cập bài đang khóa ---------- */
+function lockedLesson(p) {
+  const ts = tSubject(p.s), tl = tLesson(p.key, p.l);
+  const openTarget = firstOpenIn(p.s);
+  const prev = prevOf(p);
+  app.innerHTML = `<section class="lesson wrap">
+    <a class="back" href="#/mon/${p.s.id}">${esc(ts.title)}</a>
+    <div class="lock-gate">
+      <div class="lock-gate-ico" aria-hidden="true">${ICONS.lock}</div>
+      <span class="mod-code">LOCKED // ${esc(t('lessonNumLabel', { n: p.idx + 1, total: p.s.lessons.length }))}</span>
+      <h1 tabindex="-1">${esc(tl.title)}</h1>
+      <p class="lead">${esc(t('lockedPageDesc', { n: p.idx + 1, prev: prev ? nameOf(prev) : '' }))}</p>
+      <div class="lock-gate-actions">
+        ${openTarget ? `<a class="btn" href="${openTarget.href}">${esc(t('lockedGoCurrent', { n: openTarget.idx + 1, title: nameOf(openTarget) }))}${ICONS.arrow}</a>` : ''}
+        <a class="btn ghost" href="#/mon/${p.s.id}">${esc(t('backToSubject', { title: ts.title }))}</a>
+      </div>
+    </div>
+  </section>`;
+}
+
+/* ---------- Bài học (tách riêng 2 tab: 1. Lý thuyết · 2. Bài tập & Lab) ---------- */
+function lesson(p, mode = 'ly-thuyet') {
+  const { s, key } = p, sql = s.lang === 'SQL', own = codes(s) && lang !== 'py' && !p.l.isCustom;
   const l = own ? localize(p.l, packs[lang][key], lang) : p.l, blocks = [l.body].flat();
-  const ts = tSubject(s), tl = tLesson(key, l);
+  const ts = subjectInfo(s), tl = lessonInfo(key, l);
   const slot = i => `${key}#t${i}${own ? `@${lang}` : ''}`;
   const ok = i => me.ok[`${key}#${i}`];
   const sample = tTask => (tTask.tests?.[0]?.call
     ? `<ul class="samples">${tTask.tests.filter(x => !x.do && x.call?.length < 90).slice(0, 2).map(x => `<li><code>${esc(x.call)}</code> ${esc(t('sampleCall'))} <code>${esc(x.want)}</code></li>`).join('')}</ul>`
     : tTask.tests?.[0]?.in ? `<p class="samples">${esc(t('sampleIn'))} <code>${esc(tTask.tests[0].in).replace(/\n/g, '</code> <code>')}</code> ${esc(t('sampleOut'))} <code>${esc(tTask.tests[0].out).replace(/\n/g, '</code> <code>')}</code></p>` : '');
-  const sDone = doneIn(s), sTotal = s.lessons.length;
+  const sDone = doneIn(s), sTotal = lessonsOf(s).length || s.lessons.length;
   const note = t('i18nLessonNote');
+  const isLabView = mode === 'bai-tap' && !l.isCustom;
+  const theoryDone = isTheoryRead(p);
+  const labLocked = !isLabUnlocked(p);
+  const itemsTotal = itemsOfEntry(l).length;
+  const itemsDone = doneItemsOf(p);
 
-  app.innerHTML = `<article class="lesson wrap">
-    <a class="back" href="#/mon/${s.id}">${esc(ts.title)}</a>
-    <h1 tabindex="-1">${esc(tl.title)}</h1>
-    <p class="lead">${esc(tl.lead)}</p>
-    ${note ? `<p class="i18n-note">${esc(note)}</p>` : ''}
-    ${codes(s) ? langRow() : ''}
-    ${l.lab ? labHtml(l.lab) : ''}${l.demo ? demoHtml(l.demo) : ''}${l.calc ? calcHtml() : ''}
+  const renderBesideList = () => lessonsOf(s).map(x => {
+    const done = isDone(x), open = isUnlocked(x);
+    const cur = x === p;
+    const href = isLabView && !x.l.design && !x.l.isCustom && isLabUnlocked(x) ? `${x.href}/bai-tap` : x.href;
+    return `<li class="${done ? 'done' : ''} ${!open ? 'is-locked' : ''}">
+      <a href="${href}" ${cur ? 'aria-current="page"' : ''} ${!open ? 'aria-disabled="true"' : ''}>
+        <span class="beside-lbl">${!open ? `${ICONS.lock} ` : ''}${esc(nameOf(x))}</span>
+      </a>
+    </li>`;
+  }).join('');
+
+  const modeBar = l.isCustom ? '' : `<nav class="lesson-tabs" aria-label="${esc(t('trackSwitchAria'))}">
+    <a class="lesson-tab${!isLabView ? ' is-on' : ''}${theoryDone ? ' is-pass' : ''}" href="${p.href}" ${!isLabView ? 'aria-current="page"' : ''}>
+      ${ICONS.book}
+      <span>${esc(t('lessonTabTheory'))}</span>
+      ${theoryDone ? `<span class="tab-state is-ok">${ICONS.check}</span>` : ''}
+    </a>
+    <a class="lesson-tab${isLabView ? ' is-on' : ''}${labLocked ? ' is-locked' : ''}${isDone(p) ? ' is-pass' : ''}" href="${p.href}/bai-tap" ${isLabView ? 'aria-current="page"' : ''}>
+      ${labLocked ? ICONS.lock : ICONS.code}
+      <span>${esc(t('lessonTabLab'))}</span>
+      <span class="tab-state${isDone(p) ? ' is-ok' : ''}" data-tab-lab-count>${labLocked ? esc(t('lockedShort')) : `${itemsDone}/${itemsTotal}`}</span>
+    </a>
+  </nav>`;
+
+  const theoryMain = `
+    ${l.demo ? demoHtml(l.demo) : ''}${l.calc ? calcHtml() : ''}
     ${s.tables ? `<details class="tables" open><summary>${esc(t('sqlTablesSummary'))}</summary><div>${s.tables.map(tb => `<figure><figcaption>${tb.name}</figcaption>${tableHtml(tb)}</figure>`).join('')}</div></details>` : ''}
     <div class="columns"><div class="prose">
       ${blocks.map((b, i) => (typeof b === 'string' ? b : `<div data-run="${i}">${editorHtml({ code: b.run, stdin: b.in, lang: langOf(s) })}</div>`)).join('')}
-      ${l.tasks ? `<h2>${esc(t('secTasks'))}</h2>${l.tasks.map((tk, i) => {
-        const passed = ok(`t${i}`);
-        return `<section class="task ${passed ? 'done' : ''}" data-task="${i}" aria-label="${esc(t('taskLabel', { n: i + 1 }))}">
-          <div class="task-head"><span class="task-num">${esc(t('taskLabel', { n: i + 1 }))}</span><span class="task-badge">${esc(passed ? t('passedBadge') : t('pendingBadge'))}</span></div>
-          <p>${tk.ask}</p>${sample(tk)}
-          ${editorHtml({ code: me.code[slot(i)] ?? tk.start, stdin: tk.tests?.[0]?.in, lang: langOf(s), task: true })}
-          <details><summary>${esc(t('hint'))}</summary><p>${tk.hint}</p></details>
-          <details><summary>${esc(t('showSolution'))}</summary><pre class="answer-code">${esc(sql ? tk.answer.replace(/ (?=(FROM|WHERE|JOIN|LEFT JOIN|GROUP BY|HAVING|ORDER BY|LIMIT)\b)/g, '\n').replace(/; /g, ';\n').replace(/\n(LEFT)\n/g, '\n$1 ') : tk.answer)}</pre></details>
-        </section>`;
-      }).join('')}` : ''}
-      ${l.drills ? `<h2>${esc(t('secDrills'))}</h2>${l.drills.map((d, i) => drillHtml(d, i, ok(`d${i}`))).join('')}` : ''}
+      <section class="theory-gate${theoryDone ? ' is-done' : ''}" data-theory-gate>
+        <div class="theory-gate-copy">
+          <span class="mod-code">${theoryDone ? 'UNLOCKED // LAB READY' : 'STEP 1 → STEP 2'}</span>
+          <h2>${esc(theoryDone ? t('theoryGateDoneTitle') : t('theoryGateTitle'))}</h2>
+          <p>${esc(theoryDone ? t('theoryGateDoneDesc', { done: itemsDone, total: itemsTotal }) : t('theoryGateDesc', { summary: practiceSummary(l) }))}</p>
+        </div>
+        <div class="theory-gate-act">
+          ${l.isCustom
+            ? (theoryDone
+              ? nextLink(p)
+              : `<button type="button" class="btn" data-unlock-lab>${ICONS.check}<span>${esc(t('adminCustomDoneBtn'))}</span>${ICONS.arrow}</button>`)
+            : theoryDone
+              ? `<a class="btn" href="${p.href}/bai-tap">${esc(t('theoryGoLabBtn'))}${ICONS.arrow}</a>`
+              : `<button type="button" class="btn" data-unlock-lab>${ICONS.unlock}<span>${esc(t('theoryUnlockBtn'))}</span>${ICONS.arrow}</button>`}
+        </div>
+      </section>
+    </div>
+    <nav class="beside" aria-label="${esc(ts.title)}">
+      <div class="beside-head">
+        <div class="beside-top"><b>${esc(ts.title)}</b><span data-beside-count>${esc(t('progressCount', { done: sDone, total: sTotal }))}</span></div>
+        <span class="mini-meter" style="max-width:none" aria-hidden="true"><i data-beside-bar style="width:${Math.round((sDone / sTotal) * 100)}%"></i></span>
+      </div>
+      <ol data-beside-list>${renderBesideList()}</ol>
+    </nav></div>`;
+
+  const labLockedMain = `
+    <div class="columns"><div class="prose">
+      <div class="lock-gate is-inline">
+        <div class="lock-gate-ico" aria-hidden="true">${ICONS.lock}</div>
+        <span class="mod-code">LOCKED // PRACTICE &amp; LAB</span>
+        <h2>${esc(t('labLockedTitle'))}</h2>
+        <p>${esc(t('labLockedDesc'))}</p>
+        <div class="lock-gate-actions">
+          <a class="btn" href="${p.href}">${ICONS.book}<span>${esc(t('labLockedGoTheory'))}</span>${ICONS.arrow}</a>
+        </div>
+      </div>
+    </div>
+    <nav class="beside" aria-label="${esc(ts.title)}">
+      <div class="beside-head">
+        <div class="beside-top"><b>${esc(ts.title)}</b><span data-beside-count>${esc(t('progressCount', { done: sDone, total: sTotal }))}</span></div>
+        <span class="mini-meter" style="max-width:none" aria-hidden="true"><i data-beside-bar style="width:${Math.round((sDone / sTotal) * 100)}%"></i></span>
+      </div>
+      <ol data-beside-list>${renderBesideList()}</ol>
+    </nav></div>`;
+
+  const exItems = [
+    ...(l.tasks ?? []).map((tk, i) => ({ kind: 'task', idx: i, itemKey: `t${i}`, label: t('taskLabel', { n: i + 1 }), data: tk })),
+    ...(l.drills ?? []).map((d, i) => ({ kind: 'drill', idx: i, itemKey: `d${i}`, label: t('drillLabel', { n: i + 1 }), data: d })),
+  ];
+  const exUnlocked = stepIdx => {
+    if (stepIdx <= 0) return true;
+    if (ok(exItems[stepIdx].itemKey)) return true;
+    for (let j = 0; j < stepIdx; j++) if (!ok(exItems[j].itemKey)) return false;
+    return true;
+  };
+  let activeEx = exItems.findIndex(x => !ok(x.itemKey));
+  if (activeEx < 0) activeEx = 0;
+  const exDoneCount = () => exItems.filter(x => ok(x.itemKey)).length;
+  const exDeckTitle = l.tasks?.length ? t('secTasks') : t('secDrills');
+  const renderExSteps = (justUnlocked = -1) => exItems.map((item, idx) => {
+    const done = !!ok(item.itemKey);
+    const unlocked = exUnlocked(idx);
+    const active = idx === activeEx;
+    const prevLbl = idx > 0 ? exItems[idx - 1].label : '';
+    const numStr = String(idx + 1).padStart(2, '0');
+    const cls = [
+      'ex-step',
+      active ? 'is-active' : '',
+      done ? 'is-done' : '',
+      !unlocked ? 'is-locked' : '',
+      idx === justUnlocked ? 'is-just-unlocked' : '',
+    ].filter(Boolean).join(' ');
+    const icon = !unlocked ? ICONS.lock : done ? ICONS.check : `<span class="ex-step-dot" aria-hidden="true"></span>`;
+    const sub = !unlocked ? t('exLockedShort') : item.label;
+    const conn = idx > 0 ? `<span class="ex-conn${ok(exItems[idx - 1].itemKey) ? ' is-done' : ''}" aria-hidden="true"></span>` : '';
+    return `${conn}<button type="button" class="${cls}" data-ex-step="${idx}" ${!unlocked ? 'disabled aria-disabled="true"' : ''} aria-current="${active ? 'step' : 'false'}" title="${esc(!unlocked ? t('exLockedHint', { prev: prevLbl }) : item.label)}">
+      <span class="ex-step-ico" aria-hidden="true">${icon}</span>
+      <span class="ex-step-num">${numStr}</span>
+      <span class="ex-step-lbl">${esc(sub)}</span>
+    </button>`;
+  }).join('');
+
+  const renderExFoot = (idx, { autoNext = false } = {}) => {
+    const item = exItems[idx];
+    const done = !!ok(item.itemKey);
+    const prev = idx > 0 ? exItems[idx - 1] : null;
+    const next = idx + 1 < exItems.length ? exItems[idx + 1] : null;
+    if (done && next) {
+      return `<div class="ex-unlock-banner${autoNext ? ' is-auto' : ''}" data-ex-banner>
+        <div class="ex-unlock-copy">
+          <span class="ex-unlock-ico" aria-hidden="true">${ICONS.unlock}</span>
+          <div>
+            <strong>${esc(t('exUnlockedTitle', { next: next.label }))}</strong>
+            <span>${esc(autoNext ? t('exAutoNext', { next: next.label }) : t('exReadyNext'))}</span>
+          </div>
+        </div>
+        <div class="ex-unlock-actions">
+          ${autoNext ? `<button type="button" class="btn btn-soft btn-sm" data-ex-stay>${esc(t('exStayBtn'))}</button>` : ''}
+          ${prev ? `<button type="button" class="btn btn-soft btn-sm" data-ex-goto="${idx - 1}">${esc(t('exGoPrevBtn', { prev: prev.label }))}</button>` : ''}
+          <button type="button" class="btn btn-sm" data-ex-goto="${idx + 1}"><span>${esc(t('exGoNextBtn', { next: next.label }))}</span>${ICONS.arrow}</button>
+        </div>
+        ${autoNext ? '<span class="ex-auto-bar" aria-hidden="true"><i></i></span>' : ''}
+      </div>`;
+    }
+    if (!prev && !next) return '';
+    return `<div class="ex-foot-row">
+      <div>${prev ? `<button type="button" class="btn btn-soft btn-sm" data-ex-goto="${idx - 1}">${esc(t('exGoPrevBtn', { prev: prev.label }))}</button>` : ''}</div>
+      ${next ? `<div class="ex-foot-lock">${ICONS.lock}<span>${esc(t('exNextLockedNote', { next: next.label }))}</span></div>` : done ? `<div class="ex-foot-done">${ICONS.check}<span>${esc(t('exAllDoneNote', { total: exItems.length }))}</span></div>` : ''}
+    </div>`;
+  };
+
+  const hasProsePractice = exItems.length > 0;
+  const exDoneInit = exDoneCount();
+  const exPctInit = exItems.length ? Math.round((exDoneInit / exItems.length) * 100) : 0;
+  const labOpenMain = `
+    ${l.lab ? labHtml(l.lab) : ''}
+    ${s.tables ? `<details class="tables"><summary>${esc(t('sqlTablesSummary'))}</summary><div>${s.tables.map(tb => `<figure><figcaption>${tb.name}</figcaption>${tableHtml(tb)}</figure>`).join('')}</div></details>` : ''}
+    ${hasProsePractice ? `<div class="columns"><div class="prose">
+      <section class="ex-deck" data-ex-deck aria-label="${esc(exDeckTitle)}">
+        <header class="ex-deck-head">
+          <div class="ex-deck-top">
+            <div class="ex-deck-title">
+              <span class="ex-deck-kicker" data-ex-kicker>${esc(t('exStepOf', { n: activeEx + 1, total: exItems.length }))}</span>
+              <h2>${esc(exDeckTitle)}</h2>
+            </div>
+            <span class="ex-deck-stat${exDoneInit === exItems.length ? ' is-all' : ''}" data-ex-stat>${esc(t('exProgress', { done: exDoneInit, total: exItems.length }))}</span>
+          </div>
+          <div class="ex-meter" aria-hidden="true"><i data-ex-bar style="width:${exPctInit}%"></i></div>
+          ${exItems.length > 1 ? `<div class="ex-steps" role="tablist" data-ex-steps>${renderExSteps()}</div>` : ''}
+        </header>
+        <div class="ex-stage" data-ex-stage>
+          ${exItems.map((item, stepIdx) => {
+            const passed = !!ok(item.itemKey);
+            const inner = item.kind === 'task'
+              ? (() => {
+                const tk = item.data, i = item.idx;
+                return `<section class="task ${passed ? 'done' : ''}" data-task="${i}" aria-label="${esc(item.label)}">
+                  <div class="task-head">
+                    <div class="task-head-l"><span class="task-step-chip">${String(stepIdx + 1).padStart(2, '0')} / ${String(exItems.length).padStart(2, '0')}</span><span class="task-num">${esc(item.label)}</span></div>
+                    <span class="task-badge">${esc(passed ? t('passedBadge') : t('pendingBadge'))}</span>
+                  </div>
+                  <p class="task-ask">${tk.ask}</p>${sample(tk)}
+                  ${editorHtml({ code: me.code[slot(i)] ?? tk.start, stdin: tk.tests?.[0]?.in, lang: langOf(s), task: true })}
+                  <div class="ex-helpers">
+                    <details><summary>${esc(t('hint'))}</summary><p>${tk.hint}</p></details>
+                    <details><summary>${esc(t('showSolution'))}</summary><pre class="answer-code">${esc(sql ? tk.answer.replace(/ (?=(FROM|WHERE|JOIN|LEFT JOIN|GROUP BY|HAVING|ORDER BY|LIMIT)\b)/g, '\n').replace(/; /g, ';\n').replace(/\n(LEFT)\n/g, '\n$1 ') : tk.answer)}</pre></details>
+                  </div>
+                </section>`;
+              })()
+              : drillHtml(item.data, item.idx, passed);
+            return `<div class="ex-pane" data-ex-pane="${stepIdx}" ${stepIdx !== activeEx ? 'hidden' : ''}>
+              ${inner}
+              <div class="ex-foot" data-ex-foot="${stepIdx}">${renderExFoot(stepIdx)}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </section>
       ${l.builds?.length ? '' : '<div class="end"></div>'}
     </div>
     <nav class="beside" aria-label="${esc(ts.title)}">
@@ -616,14 +997,42 @@ function lesson(p) {
         <div class="beside-top"><b>${esc(ts.title)}</b><span data-beside-count>${esc(t('progressCount', { done: sDone, total: sTotal }))}</span></div>
         <span class="mini-meter" style="max-width:none" aria-hidden="true"><i data-beside-bar style="width:${Math.round((sDone / sTotal) * 100)}%"></i></span>
       </div>
-      <ol>${PATH.filter(x => x.s === s).map(x => `<li class="${isDone(x) ? 'done' : ''}"><a href="${x.href}" ${x === p ? 'aria-current="page"' : ''}>${esc(nameOf(x))}</a></li>`).join('')}</ol>
-    </nav></div>
-    ${l.builds?.length ? `${arenaHtml(l.builds, i => !!ok(`b${i}`))}<div class="end"></div>` : ''}
+      <ol data-beside-list>${renderBesideList()}</ol>
+    </nav></div>` : ''}
+    ${l.builds?.length ? `${arenaHtml(l.builds, i => !!ok(`b${i}`))}<div class="end"></div>` : ''}`;
+
+  app.innerHTML = `<article class="lesson wrap">
+    <a class="back" href="#/mon/${s.id}/${isLabView ? 'bai-tap' : 'ly-thuyet'}">${esc(ts.title)}</a>
+    <div class="lesson-kicker">${esc(t('lessonNumLabel', { n: p.idx + 1, total: sTotal }))}</div>
+    <h1 tabindex="-1">${esc(tl.title)}</h1>
+    <p class="lead">${esc(tl.lead)}</p>
+    ${note ? `<p class="i18n-note">${esc(note)}</p>` : ''}
+    ${modeBar}
+    ${codes(s) ? langRow() : ''}
+    ${!isLabView ? theoryMain : labLocked ? labLockedMain : labOpenMain}
   </article>`;
+
+  if (!isLabView) {
+    if (l.demo) wireDemo($('.demo'), l.demo);
+    if (l.calc) wireCalc($('.calc'));
+    $$('[data-run]').forEach(box => wireEditor(box, { start: blocks[box.dataset.run].run, schema: s.schema, lang: own ? lang : 'py' }));
+    $('[data-unlock-lab]')?.addEventListener('click', () => {
+      const k = `${key}#theory`;
+      me.ok[k] = 1;
+      save();
+      pushProgress(k);
+      if (l.isCustom) { header(ts.title); route(true); }
+      else location.hash = `${p.href}/bai-tap`;
+    });
+    return null;
+  }
+
+  if (labLocked) return null;
 
   const end = () => {
     const left = itemsOf(l).filter(i => !ok(i));
     const box = $('.end');
+    if (!box) return;
     box.classList.toggle('is-done', !left.length);
     box.innerHTML = left.length
       ? `<p>${esc(t('leftTodo', { n: left.length }))}</p>`
@@ -640,36 +1049,161 @@ function lesson(p) {
     const curDone = doneIn(s);
     const cnt = $('[data-beside-count]');
     const bar = $('[data-beside-bar]');
+    const tabCnt = $('[data-tab-lab-count]');
+    const listEl = $('[data-beside-list]');
     if (cnt) cnt.textContent = t('progressCount', { done: curDone, total: sTotal });
     if (bar) bar.style.width = `${Math.round((curDone / sTotal) * 100)}%`;
-    if (isDone(p)) $('.beside [aria-current]')?.parentNode.classList.add('done');
+    if (tabCnt) {
+      tabCnt.textContent = `${doneItemsOf(p)}/${itemsTotal}`;
+      tabCnt.classList.toggle('is-ok', isDone(p));
+    }
+    if (listEl) listEl.innerHTML = renderBesideList();
   };
 
-  if (l.lab) wireLab($('.lab'), l.lab);
-  if (l.demo) wireDemo($('.demo'), l.demo);
-  if (l.calc) wireCalc($('.calc'));
+  let exAutoTimer = 0;
+  let exAnimTimer = 0;
+  const deckEl = $('[data-ex-deck]');
+  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const syncExChrome = (justUnlocked = -1) => {
+    if (!deckEl) return;
+    const done = exDoneCount();
+    const pct = exItems.length ? Math.round((done / exItems.length) * 100) : 0;
+    const kicker = $('[data-ex-kicker]', deckEl);
+    const stat = $('[data-ex-stat]', deckEl);
+    const bar = $('[data-ex-bar]', deckEl);
+    const stepsEl = $('[data-ex-steps]', deckEl);
+    if (kicker) kicker.textContent = t('exStepOf', { n: activeEx + 1, total: exItems.length });
+    if (stat) {
+      stat.textContent = t('exProgress', { done, total: exItems.length });
+      stat.classList.toggle('is-all', done === exItems.length);
+    }
+    if (bar) bar.style.width = `${pct}%`;
+    if (stepsEl) stepsEl.innerHTML = renderExSteps(justUnlocked);
+  };
+
+  const refreshExFoot = (stepIdx, opts = {}) => {
+    const foot = deckEl?.querySelector(`[data-ex-foot="${stepIdx}"]`);
+    if (foot) foot.innerHTML = renderExFoot(stepIdx, opts);
+  };
+
+  const switchEx = (nextIdx, { focus = false } = {}) => {
+    if (!deckEl || nextIdx === activeEx || nextIdx < 0 || nextIdx >= exItems.length || !exUnlocked(nextIdx)) return;
+    clearTimeout(exAutoTimer);
+    clearTimeout(exAnimTimer);
+    const prevIdx = activeEx;
+    const dir = nextIdx > prevIdx ? 1 : -1;
+    const prevPane = deckEl.querySelector(`[data-ex-pane="${prevIdx}"]`);
+    const nextPane = deckEl.querySelector(`[data-ex-pane="${nextIdx}"]`);
+    if (!nextPane) return;
+    activeEx = nextIdx;
+    syncExChrome();
+    refreshExFoot(prevIdx, { autoNext: false });
+    refreshExFoot(nextIdx, { autoNext: false });
+
+    const revealNext = () => {
+      if (prevPane) {
+        prevPane.classList.remove('is-leave-left', 'is-leave-right', 'is-enter-right', 'is-enter-left');
+        prevPane.hidden = true;
+      }
+      nextPane.hidden = false;
+      nextPane.classList.remove('is-leave-left', 'is-leave-right', 'is-enter-right', 'is-enter-left');
+      if (!reducedMotion) {
+        void nextPane.offsetWidth;
+        nextPane.classList.add(dir > 0 ? 'is-enter-right' : 'is-enter-left');
+      }
+      const r = deckEl.getBoundingClientRect();
+      if (r.top < 74 || r.top > innerHeight * 0.55) {
+        deckEl.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      }
+      if (focus) {
+        const target = nextPane.querySelector('.source, input, select');
+        if (target) setTimeout(() => target.focus?.({ preventScroll: true }), reducedMotion ? 0 : 180);
+      }
+    };
+
+    if (reducedMotion || !prevPane) {
+      revealNext();
+    } else {
+      prevPane.classList.remove('is-enter-right', 'is-enter-left');
+      prevPane.classList.add(dir > 0 ? 'is-leave-left' : 'is-leave-right');
+      exAnimTimer = setTimeout(revealNext, 210);
+    }
+  };
+
+  const onExPassed = (stepIdx, wasDone) => {
+    const hasNext = stepIdx + 1 < exItems.length;
+    const freshlyUnlockedNext = !wasDone && hasNext;
+    syncExChrome(freshlyUnlockedNext ? stepIdx + 1 : -1);
+    const pane = deckEl?.querySelector(`[data-ex-pane="${stepIdx}"]`);
+    const card = pane?.querySelector('.task');
+    if (card && !reducedMotion) {
+      card.classList.remove('is-celebrate');
+      void card.offsetWidth;
+      card.classList.add('is-celebrate');
+    }
+    refreshExFoot(stepIdx, { autoNext: freshlyUnlockedNext });
+    if (freshlyUnlockedNext) {
+      clearTimeout(exAutoTimer);
+      exAutoTimer = setTimeout(() => switchEx(stepIdx + 1, { focus: true }), reducedMotion ? 450 : 1200);
+    }
+  };
+
+  deckEl?.addEventListener('click', e => {
+    const target = e.target instanceof Element ? e.target : e.target?.parentElement;
+    const stepBtn = target?.closest('[data-ex-step]');
+    if (stepBtn && !stepBtn.disabled) {
+      switchEx(Number(stepBtn.dataset.exStep));
+      return;
+    }
+    const gotoBtn = target?.closest('[data-ex-goto]');
+    if (gotoBtn) {
+      switchEx(Number(gotoBtn.dataset.exGoto), { focus: true });
+      return;
+    }
+    if (target?.closest('[data-ex-stay]')) {
+      clearTimeout(exAutoTimer);
+      refreshExFoot(activeEx, { autoNext: false });
+    }
+  });
+
+  if (l.lab) wireLab($('.lab'), l.lab, {
+    editorHtml,
+    wireEditor,
+    tableHtml,
+    schema: s.schema,
+    isDone: i => !!ok(`l${i}`),
+    getCode: i => me.code[`${key}#l${i}`],
+    keep: (i, code) => { const k = `${key}#l${i}`; me.code[k] = code; me.dirty[k] = Date.now(); save(); pushCode(k, code); },
+    pass: i => pass(`l${i}`),
+  });
   $$('[data-drill]').forEach(box => {
-    const i = box.dataset.drill, d = l.drills[i];
+    const i = Number(box.dataset.drill), d = l.drills[i];
+    const stepIdx = exItems.findIndex(x => x.kind === 'drill' && x.idx === i);
     wireDrill(box, d, {
       pass: () => {
+        const wasDone = !!ok(`d${i}`);
         box.classList.add('done');
         const badge = $('.task-badge', box);
         if (badge) badge.textContent = t('passedBadge');
         pass(`d${i}`);
+        if (stepIdx >= 0) onExPassed(stepIdx, wasDone);
       },
     });
   });
-  $$('[data-run]').forEach(box => wireEditor(box, { start: blocks[box.dataset.run].run, schema: s.schema, lang: own ? lang : 'py' }));
   $$('[data-task]').forEach(box => {
-    const i = box.dataset.task, tk = l.tasks[i];
+    const i = Number(box.dataset.task), tk = l.tasks[i];
+    const stepIdx = exItems.findIndex(x => x.kind === 'task' && x.idx === i);
     wireEditor(box, {
       start: tk.start, task: tk, lang: own ? lang : 'py', schema: s.schema && s.schema + (tk.schema ?? ''),
       keep: code => { const k = slot(i); me.code[k] = code; me.dirty[k] = Date.now(); save(); pushCode(k, code); },
       pass: () => {
+        const wasDone = !!ok(`t${i}`);
         box.classList.add('done');
         const badge = $('.task-badge', box);
         if (badge) badge.textContent = t('passedBadge');
         pass(`t${i}`);
+        if (stepIdx >= 0) onExPassed(stepIdx, wasDone);
       },
     });
   });
@@ -682,7 +1216,11 @@ function lesson(p) {
     })
     : null;
   end();
-  return () => stopArena?.();
+  return () => {
+    clearTimeout(exAutoTimer);
+    clearTimeout(exAnimTimer);
+    stopArena?.();
+  };
 }
 
 /* ---------- Bảng xếp hạng & Trung tâm WebSocket Realtime (Supabase) ---------- */
@@ -938,7 +1476,7 @@ function mountAuthModal() {
   let leaving = false; // đã báo chưa lưu được bài, bấm Đăng xuất lần nữa thì thoát luôn
 
   function render() {
-    const { user, profile } = getCloudState();
+    const { user, profile, isAdmin, adminRole } = getCloudState();
     if (!user) {
       const up = mode === 'signup';
       dialog.innerHTML = `<div class="auth-card">
@@ -984,10 +1522,12 @@ function mountAuthModal() {
       <div class="auth-user">
         <span class="auth-avatar" aria-hidden="true">${avatar ? `<img src="${esc(avatar)}" alt="" referrerpolicy="no-referrer">` : esc(name[0] || 'U')}</span>
         <div class="auth-user-meta">
-          <div class="auth-user-row"><b>${esc(name)}</b><span class="auth-provider-tag">${provider === 'google' ? 'Google' : 'Email'}</span></div>
+          <div class="auth-user-row"><b>${esc(name)}</b><span class="auth-provider-tag">${provider === 'google' ? 'Google' : 'Email'}</span>${isAdmin ? `<span class="auth-admin-tag">${esc(adminRole.toUpperCase())}</span>` : ''}</div>
           <small>${esc(user.email ?? '')}</small>
         </div>
       </div>
+      ${profile?.status === 'banned' ? `<div class="adm-banner is-err" style="margin:.2rem 0 .8rem"><span>${esc(t('adminBannedBanner'))}</span></div>` : ''}
+      ${isAdmin ? `<a class="btn" href="#/admin" data-close style="width:100%;justify-content:center;margin-bottom:.85rem">${ICONS.shield}<span>${esc(t('adminOpenBtn'))}</span>${ICONS.arrow}</a>` : ''}
       <div class="auth-stats">
         <div class="auth-stat"><b>${stats.lessons}/${TOTAL}</b><span>${esc(t('authStatLessons'))}</span></div>
         <div class="auth-stat"><b>${stats.items}</b><span>${esc(t('authStatItems'))}</span></div>
@@ -1116,7 +1656,9 @@ function mountAuthModal() {
   return { open, showError, render };
 }
 
-function updateAuthButton({ user, profile, syncing }) {
+function updateAuthButton({ user, profile, isAdmin, syncing }) {
+  const admNav = document.querySelector('[data-admin-nav]');
+  if (admNav) admNav.hidden = !isAdmin;
   const btn = document.querySelector('[data-auth]');
   if (!btn) return;
   btn.classList.toggle('is-in', !!user);
@@ -1186,27 +1728,34 @@ const syncHeader = wireFloatingHeader();
 const authModal = mountAuthModal();
 
 mountCommandMenu(() => [
+  ...(getCloudState().isAdmin ? [{
+    kind: 'subject', title: t('adminTitle'), titleFold: foldText(t('adminTitle')),
+    sub: t('adminLead'), tag: 'ADMIN',
+    href: '#/admin', done: false,
+    hay: foldText(`${t('adminTitle')} admin quan tri khoa hoc nguoi dung users courses`),
+  }] : []),
   {
     kind: 'subject', title: t('leaderboardTitle'), titleFold: foldText(t('leaderboardTitle')),
     sub: t('cmdLeaderboardSub'), tag: 'Supabase',
     href: '#/bang-xep-hang', done: false,
     hay: foldText(`${t('leaderboardTitle')} bang xep hang leaderboard ranking 排行榜 supabase`),
   },
-  ...SUBJECTS.map(s => {
-    const ts = tSubject(s);
+  ...visibleSubjects().map(s => {
+    const ts = subjectInfo(s);
+    const list = lessonsOf(s);
     return {
       kind: 'subject', title: ts.title, titleFold: foldText(ts.title),
       sub: ts.text, tag: `Km ${s.km}`, href: `#/mon/${s.id}`,
-      done: doneIn(s) === s.lessons.length,
+      done: doneIn(s) === (list.length || s.lessons.length),
       hay: foldText(`${ts.title} ${ts.text} ${s.title} ${s.text} ${s.id} ${langOf(s)} ${searchHayExtra(s.id)}`),
     };
   }),
-  ...PATH.map(p => {
-    const title = nameOf(p), ts = tSubject(p.s), tl = tLesson(p.key, p.l);
+  ...PATH.filter(p => (getCloudState().isAdmin || (courseRule(p.s).published && lessonVisible(p.s, p.l)))).map(p => {
+    const title = nameOf(p), ts = subjectInfo(p.s), tl = lessonInfo(p.key, p.l), open = isUnlocked(p);
     return {
       kind: 'lesson', title, titleFold: foldText(title),
-      sub: tl.lead,
-      tag: ts.title, href: p.href, done: isDone(p),
+      sub: open ? tl.lead : t('lockedNeedPrev', { n: p.idx }),
+      tag: open ? ts.title : `${ts.title} · ${t('lockedShort')}`, href: p.href, done: isDone(p),
       hay: foldText(`${title} ${tl.lead} ${ts.title} ${p.l.title} ${p.s.title} ${p.key} ${searchHayExtra(p.s.id, p.key)}`),
     };
   }),
@@ -1217,6 +1766,24 @@ let leave = null;
 function route(first) {
   leave?.();
   leave = null;
+  if (location.hash === '#/admin' || location.hash.startsWith('#/admin/')) {
+    const [, , admTab] = location.hash.split('/');
+    header(t('adminTitle'));
+    leave = mountAdminView(app, {
+      tab: admTab || 'tong-quan',
+      catalog,
+      onCatalogChanged: () => { rebuildPath(); header(t('adminTitle')); },
+    });
+    updateRealtimePresence({ route: '#/admin', routeLabel: t('adminTitle'), locale: getLocale() });
+    wireSegs(app);
+    wireSpotlight(app);
+    document.title = `${t('adminTitle')} - ${t('brand')}`;
+    scrollTo(0, 0);
+    syncHeader();
+    requestAnimationFrame(syncHeader);
+    if (first !== true) $('h1')?.focus({ preventScroll: true });
+    return;
+  }
   if (location.hash === '#/bang-xep-hang') {
     header(t('leaderboardTitle'));
     leave = leaderboard();
@@ -1230,16 +1797,22 @@ function route(first) {
     if (first !== true) $('h1')?.focus({ preventScroll: true });
     return;
   }
-  const [, , sid, lid] = location.hash.split('/');
-  const s = SUBJECTS.find(x => x.id === sid), p = PATH.find(x => x.key === `${sid}/${lid}`);
-  if (p) { me.last = p.key; save(); pushProfile({ last_lesson: p.key }); }
+  const [, , sid, seg3, seg4] = location.hash.split('/');
+  const s = SUBJECTS.find(x => x.id === sid);
+  const subTrack = seg3 === 'bai-tap' ? 'bai-tap' : 'ly-thuyet';
+  const p = seg3 && seg3 !== 'ly-thuyet' && seg3 !== 'bai-tap' ? PATH.find(x => x.key === `${sid}/${seg3}`) : null;
+  const lessonMode = seg4 === 'bai-tap' ? 'bai-tap' : 'ly-thuyet';
+  const open = p ? isUnlocked(p) : false;
+  if (p && open) { me.last = p.key; save(); pushProfile({ last_lesson: p.key }); }
   const ts = s ? tSubject(s) : null;
   header(ts ? ts.title : '');
-  if (p?.l.design) {
+  if (p && !open) {
+    lockedLesson(p);
+  } else if (p?.l.design) {
     const tl = tLesson(p.key, p.l);
     leave = challenge(app, p.l.design, {
       title: tl.title, brief: tl.lead,
-      back: `<a class="back" href="#/mon/${s.id}">${esc(ts.title)}</a>`, saved: me.graphs[p.key], next: nextLink(p),
+      back: `<a class="back" href="#/mon/${s.id}/bai-tap">${esc(ts.title)}</a>`, saved: me.graphs[p.key], next: nextLink(p),
       keep: g => { me.graphs[p.key] = g; me.dirty[p.key] = Date.now(); save(); pushGraph(p.key, g); },
       pass: () => {
         const k = `${p.key}#de`;
@@ -1250,8 +1823,8 @@ function route(first) {
         header(ts.title);
       },
     });
-  } else if (p) leave = lesson(p);
-  else if (s) subject(s);
+  } else if (p) leave = lesson(p, lessonMode);
+  else if (s) subject(s, subTrack);
   else leave = home();
   updateRealtimePresence({
     route: p ? p.href : s ? `#/mon/${s.id}` : '#/',
@@ -1307,5 +1880,20 @@ initCloud({
     updateAuthButton(state);
     if (state.oauthError) authModal.showError(state.oauthError);
     else if (document.querySelector('.auth-dialog')?.open) authModal.render();
+    if (location.hash.startsWith('#/admin')) route(true);
   },
+});
+
+// Tải cấu hình khóa học & bài học tùy chỉnh từ Supabase chạy nền
+fetchCatalogOverrides().then(res => {
+  if (!res?.ok) return;
+  const hadData = Object.keys(res.courses).length || Object.keys(res.lessons).length;
+  catalog.courses = res.courses;
+  catalog.lessons = res.lessons;
+  rebuildPath();
+  if (hadData && !location.hash.startsWith('#/admin')) {
+    const y = scrollY;
+    route(true);
+    scrollTo(0, y);
+  }
 });
